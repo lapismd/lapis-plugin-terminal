@@ -80,3 +80,7 @@ live in patches/ghostty-web-0.4.0/README.md; existing browser regressions remain
 Release 0.1.1 carries the reviewed host font configuration, terminal controls and
 self-contained patched Ghostty runtime. npm, runtime and manifest versions must
 match; the native Server shell profile remains outside this release.
+
+Dependency maintenance now has source-owned Changesets version preparation. It
+keeps the runtime ID, peer promises and Ghostty patch unchanged, and synchronizes
+all release version identities without publishing or dispatching a release.

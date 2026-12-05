@@ -22,7 +22,7 @@
 | LPT-018      | Implemented | Ghostty adapter debounce and chunked write; panel uses fitted size and skips unchanged host resize                                                                                                 |
 | LPT-019      | Implemented | [Host appearance qualification](../records/2026-11-19-host-appearance.md): 3 regressions, 22 source tests and 12 hosted interaction/axe cases pass; native shell-profile work remains Server-owned |
 | LPT-SPEC-001 | Implemented | spec/book.toml                                                                                                                                                                                     |
-| LPT-SPEC-002 | Implemented | mapped spec-first rules, Deno-free validator 0.2.1, tagged provenance release workflow and locked npm toolchain                                                                                    |
+| LPT-SPEC-002 | Implemented | mapped spec-first rules, Deno-free validator 0.2.1, tagged provenance release workflow, locked npm toolchain, Node-only version guard and version-sources.test.mjs; hosted checks pending          |
 | LPT-SPEC-003 | Implemented | one verification row per ID                                                                                                                                                                        |
 | LPT-SPEC-004 | Implemented | package manifest uses semver ranges and root validation tooling resolves `@lapismd/spec-validator` from npm                                                                                        |
 

@@ -67,6 +67,11 @@ export default defineConfig(tableRequirements(), {
       ],
       rules: [
         {
+          pattern:
+            "^\\.changeset/|^\\.github/workflows/(?:ci|version-packages)\\.yml$",
+          chapters: ["spec/src/spec-governance.md"],
+        },
+        {
           pattern: "^(?:package\\.json$|manifest\\.json$|src/)",
           chapters: ["spec/src/plugins/terminal.md"],
         },
@@ -77,6 +82,7 @@ export default defineConfig(tableRequirements(), {
         },
       ],
       protected: [
+        "^\\.changeset/|^\\.github/workflows/(?:ci|version-packages)\\.yml$",
         "^(?:package\\.json$|manifest\\.json$|src/|pnpm-|scripts/|AGENTS\\.md$|spec-validator\\.config\\.mjs$)",
       ],
     },
