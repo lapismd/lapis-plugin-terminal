@@ -84,3 +84,13 @@ match; the native Server shell profile remains outside this release.
 Dependency maintenance now has source-owned Changesets version preparation. It
 keeps the runtime ID, peer promises and Ghostty patch unchanged, and synchronizes
 all release version identities without publishing or dispatching a release.
+
+Current source registry coordinates are independently guarded for every first-party dependency. Candidate qualification and publication remain separate.
+
+<!-- dependency-intake:framework-registry:start -->
+
+Current registry dependency coordinates; qualification remains separate.
+
+Manifest, peer and integrity facts SHA256: `da7335ea16448162ae6c2f567efc240dac87825d2ccc7ed8854ca64f8e29c004`.
+
+<!-- dependency-intake:framework-registry:end -->
