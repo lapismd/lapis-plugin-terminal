@@ -1,0 +1,10 @@
+{
+  "version": "3.0.3",
+  "runtime": "node",
+  "bin": "bin.js",
+  "binSha256": "322da1d9fd0f95fa4e9d47badf66e2e6f78315645986f249ae1a15e048770c2d",
+  "engines": "^22.11 || ^24 || >=26",
+  "integrity": "sha512-L1i67bMfkK6iC/kDejuNO4pFgTRcWIObsD6Qof2woP1I4M8tj17DGlcpRaTzTv1DYSP5EMwWdEtR8X0Pj5Jg3Q==",
+  "sourceSha": "c9269c01af5f3f7463adc648890fc3a8a729dd18",
+  "projectConfigSha256": "7bc2137d8b2958a460076776e435067b5a5377694bc33432aaa8a898f530baf2"
+}

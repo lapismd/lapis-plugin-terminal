@@ -40,3 +40,14 @@ Ghostty acceptance. CI and tagged release qualification verify both normal sourc
 
 The 0.1.1 release uses the existing immutable v-tag workflow after source and
 packaged-runtime qualification, retaining the pnpm patch and its checksums.
+
+## Dependency preparation tooling
+
+LPT-SPEC-002 uses reviewed Node-only Changesets 3.0.3 to prepare source version
+PRs. The workflow remains behind its explicit activation variable; it grants no
+publication authority. The source recipe synchronizes npm, runtime manifest,
+plugin fallback and specification version identities before refreshing the lock.
+The pinned Ghostty patch, tagged publisher and all existing functional/package
+checks remain required. Only trusted dependency-bot PRs receive the shared
+specification exemption; functional checks remain active. Source tooling tests
+run in ordinary checks, and YAML is a direct registry development dependency.
