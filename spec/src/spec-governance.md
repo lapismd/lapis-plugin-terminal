@@ -51,3 +51,13 @@ The pinned Ghostty patch, tagged publisher and all existing functional/package
 checks remain required. Only trusted dependency-bot PRs receive the shared
 specification exemption; functional checks remain active. Source tooling tests
 run in ordinary checks, and YAML is a direct registry development dependency.
+
+Current source registry coordinates are independently guarded for every first-party dependency. Candidate qualification and publication remain separate.
+
+<!-- dependency-intake:framework-registry:start -->
+
+Current registry dependency coordinates; qualification remains separate.
+
+Manifest, peer and integrity facts SHA256: `da7335ea16448162ae6c2f567efc240dac87825d2ccc7ed8854ca64f8e29c004`.
+
+<!-- dependency-intake:framework-registry:end -->

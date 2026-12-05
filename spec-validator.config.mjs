@@ -57,7 +57,7 @@ export default defineConfig(tableRequirements(), {
     specFirst: {
       mode: "mapped",
       canonicalPattern:
-        "^spec/src/(?:plugins/(?:index|terminal)|spec-governance)\\.md$",
+        "^spec/src/(?:plugins/(?:index|terminal)|spec-governance|dependency-automation)\\.md$",
       ignore: [
         "(^|/)node_modules/",
         "(^|/)(?:dist|build|storybook-static)/",
@@ -66,6 +66,13 @@ export default defineConfig(tableRequirements(), {
         "\\.(?:spec|test)\\.[cm]?[jt]sx?$",
       ],
       rules: [
+        {
+          pattern: "^\\.github/dependency-automation/",
+          chapters: [
+            "spec/src/dependency-automation.md",
+            "spec/src/spec-governance.md",
+          ],
+        },
         {
           pattern:
             "^\\.changeset/|^\\.github/workflows/(?:ci|version-packages)\\.yml$",
@@ -82,6 +89,7 @@ export default defineConfig(tableRequirements(), {
         },
       ],
       protected: [
+        "^\\.github/dependency-automation/",
         "^\\.changeset/|^\\.github/workflows/(?:ci|version-packages)\\.yml$",
         "^(?:package\\.json$|manifest\\.json$|src/|pnpm-|scripts/|AGENTS\\.md$|spec-validator\\.config\\.mjs$)",
       ],

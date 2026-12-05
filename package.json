@@ -14,7 +14,7 @@
   "type": "module",
   "scripts": {
     "build": "pnpm run prepack",
-    "check": "pnpm test:automation && pnpm spec:validate && pnpm check:app-ownership && pnpm check:svelte && pnpm check:types",
+    "check": "pnpm check:dependency-intake && pnpm test:automation && pnpm spec:validate && pnpm check:app-ownership && pnpm check:svelte && pnpm check:types",
     "check:app-ownership": "vitest run --project unit src/lib/application-ownership.test.ts",
     "check:svelte": "svelte-check --tsconfig ./tsconfig.app.json --fail-on-warnings --output human",
     "check:types": "tsc -p tsconfig.node.json --noEmit",
@@ -22,7 +22,7 @@
     "publint": "publint",
     "prepack": "svelte-package --tsconfig ./tsconfig.pack.json && node scripts/bundle-ghostty.mjs && publint",
     "spec:build": "node scripts/dependency-automation/spec-policy.mjs build",
-    "spec:check": "node scripts/dependency-automation/spec-policy.mjs check && pnpm check:app-ownership",
+    "spec:check": "pnpm check:dependency-intake && node scripts/dependency-automation/spec-policy.mjs check && pnpm check:app-ownership",
     "spec:first": "node scripts/dependency-automation/spec-policy.mjs first",
     "spec:index": "spec-validator index",
     "spec:search": "spec-validator search",
@@ -33,7 +33,8 @@
     "test:package": "pnpm build && vitest run --config vitest.packaged.config.ts",
     "changeset": "changeset",
     "release:version": "node scripts/dependency-automation/version.mjs",
-    "test:automation": "node --test scripts/dependency-automation/*.test.mjs"
+    "test:automation": "node --test scripts/dependency-automation/*.test.mjs",
+    "check:dependency-intake": "node scripts/dependency-automation/check-source-intake.mjs"
   },
   "files": [
     "dist",
