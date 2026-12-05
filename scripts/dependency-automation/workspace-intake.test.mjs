@@ -42,7 +42,7 @@ function patch() {
   const previous = fact.version,
     target = previous.replace(/\d+$/, (n) => String(Number(n) + 1));
   const manifest = JSON.parse(d.files["package.json"]);
-  fact.declared = fact.range = `^${target}`;
+  fact.declared = fact.range = target;
   fact.version = target;
   fact.integrity = "sha512-" + "a".repeat(86) + "==";
   manifest.devDependencies[name] = fact.declared;
