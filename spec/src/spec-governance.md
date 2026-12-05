@@ -61,3 +61,9 @@ Current registry dependency coordinates; qualification remains separate.
 Manifest, peer and integrity facts SHA256: `da7335ea16448162ae6c2f567efc240dac87825d2ccc7ed8854ca64f8e29c004`.
 
 <!-- dependency-intake:framework-registry:end -->
+
+The version workflow always validates its read-only Node executable and source
+version synchronization contract, even when version-PR creation is disabled.
+Only the dependent writer job is activation-gated; it cannot mint a token before
+that validation passes. A disabled writer therefore does not turn normal source
+qualification into a skipped workflow.
