@@ -1,0 +1,60 @@
+import type { Meta, StoryObj } from "@storybook/svelte-vite";
+import { expect, waitFor, within } from "storybook/test";
+import TerminalWorkspaceDemo from "./TerminalWorkspaceDemo.svelte";
+
+// LPT-007: the Terminal plugin inside a real Lapis workspace shell, for
+// reviewing UI changes before host wiring.
+const meta = {
+  title: "Plugins/Terminal/Workspace",
+  component: TerminalWorkspaceDemo,
+  tags: ["visual-pending"],
+  parameters: { layout: "fullscreen" },
+} satisfies Meta<typeof TerminalWorkspaceDemo>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+async function ready(canvasElement: HTMLElement) {
+  await waitFor(
+    () =>
+      expect(canvasElement.querySelector('[data-testid="terminal-workspace-demo"]')).toHaveAttribute(
+        "data-status",
+        "ready",
+      ),
+    { timeout: 15_000 },
+  );
+  return within(canvasElement);
+}
+
+/** The "Onboarding" Rex session attached in the main area, as on a server. */
+export const RexSession: Story = {
+  args: { mode: "rex" },
+  play: async ({ canvasElement }) => {
+    const canvas = await ready(canvasElement);
+    await waitFor(() => expect(canvas.getAllByTestId("mux-session-label")[0]).toHaveTextContent("Onboarding"), {
+      timeout: 15_000,
+    });
+    // Every Rex window has its own leaf; the active one shows its three panes.
+    const visible = () =>
+      canvas.getAllByTestId("mux-pane").filter((pane) => pane.getClientRects().length > 0);
+    await waitFor(() => expect(visible()).toHaveLength(3), { timeout: 15_000 });
+    // The leaf tab carries the session and window names (LPT-032).
+    await waitFor(() => expect(canvas.getAllByText("Onboarding · zsh ~").length).toBeGreaterThan(0));
+    // Rex windows open in the main area; the bottom panel stays closed.
+    const app = (canvasElement.querySelector("[data-testid=terminal-workspace-demo]") as
+      | (HTMLElement & { __lapisApp?: { workspace: { bottomPanel: { collapsed: boolean } } } })
+      | null)?.__lapisApp;
+    await waitFor(() => expect(app?.workspace.bottomPanel.collapsed).toBe(true));
+  },
+};
+
+/** The bottom Terminal panel with a zsh-like session. */
+export const TerminalPanel: Story = {
+  args: { mode: "terminal" },
+  play: async ({ canvasElement }) => {
+    const canvas = await ready(canvasElement);
+    await waitFor(() => expect(canvas.getByRole("button", { name: "New Terminal" })).toBeTruthy(), {
+      timeout: 15_000,
+    });
+  },
+};

@@ -35,7 +35,7 @@ function register(settings: TerminalPluginSettings) {
 const stored = {
   "terminal.shell": "",
   "terminal.cwd": "",
-  "terminal.rex.placement": "bottom",
+  "terminal.rex.placement": "main",
   "terminal.rex.followActiveWindow": false,
   "terminal.rex.claimMode": "manual",
 };

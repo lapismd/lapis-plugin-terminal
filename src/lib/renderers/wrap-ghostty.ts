@@ -20,8 +20,19 @@ export type GhosttyTerminal = {
     cursorBlink?: boolean;
     cursorStyle?: "block" | "underline" | "bar";
   };
-  renderer?: { setTheme?(theme: TerminalHostTheme): void };
+  renderer?: {
+    setTheme?(theme: TerminalHostTheme): void;
+    getMetrics?(): { width: number; height: number };
+  };
+  buffer?: { active: { cursorX: number; cursorY: number } };
+  /** Lines scrolled back from the bottom; 0 when following output. */
+  getViewportY?(): number;
+  onRender?: (listener: (value: unknown) => void) => EventSubscription;
+  onCursorMove?: (listener: (value: unknown) => void) => EventSubscription;
 };
+
+/** Terminals without keyboard focus draw the dotted idle cursor instead. */
+const idle = new WeakSet<GhosttyTerminal>();
 
 export type GhosttyFitAddon = {
   fit(): void;
@@ -193,30 +204,102 @@ function observeHostResize(
 }
 
 /**
- * Only the terminal holding keyboard focus shows a blinking block cursor;
- * the others keep a steady underline so several visible terminals do not
- * all appear active.
+ * Only the terminal holding keyboard focus shows a blinking block cursor.
+ * The others hide the canvas cursor (drawn in the background colour) and show
+ * a steady dotted cell outline, so several visible terminals do not all
+ * appear active (LPT-033).
  */
 function observeFocus(element: HTMLElement, terminal: GhosttyTerminal): () => void {
+  const outline = createIdleCursor(element, terminal);
+  let wasFocused: boolean | null = null;
   const apply = () => {
     const active = element.ownerDocument?.activeElement ?? null;
     const focused = Boolean(active && element.contains(active));
     terminal.options ??= {};
     if (terminal.options.cursorBlink !== focused) terminal.options.cursorBlink = focused;
-    const style = focused ? "block" : "underline";
+    const style = focused ? "block" : "bar";
     if (terminal.options.cursorStyle !== style) terminal.options.cursorStyle = style;
+    if (wasFocused !== focused) {
+      wasFocused = focused;
+      if (focused) idle.delete(terminal);
+      else idle.add(terminal);
+      terminal.renderer?.setTheme?.(cursorTheme(element, terminal));
+    }
+    outline.update();
   };
+  const stopOutline = outline.dispose;
   apply();
-  if (typeof element.addEventListener !== "function") return () => {};
+  if (typeof element.addEventListener !== "function") return stopOutline;
   // Focus moves inside the terminal on the same task; settle before reading.
+  // Watch the whole document: a terminal that never held focus must still
+  // notice when focus settles elsewhere.
   const later = () => queueMicrotask(apply);
-  element.addEventListener("focusin", later);
-  element.addEventListener("focusout", later);
+  const doc = element.ownerDocument;
+  const target: Pick<HTMLElement, "addEventListener" | "removeEventListener"> =
+    typeof doc?.addEventListener === "function" ? doc : element;
+  target.addEventListener("focusin", later);
+  target.addEventListener("focusout", later);
   const timer = setTimeout(apply, 0);
   return () => {
     clearTimeout(timer);
-    element.removeEventListener("focusin", later);
-    element.removeEventListener("focusout", later);
+    target.removeEventListener("focusin", later);
+    target.removeEventListener("focusout", later);
+    stopOutline();
+  };
+}
+
+function cursorTheme(element: HTMLElement, terminal: GhosttyTerminal): TerminalHostTheme {
+  const theme = resolveTerminalHostTheme(element);
+  return idle.has(terminal) ? { ...theme, cursor: theme.background } : theme;
+}
+
+/** A dotted outline over the cursor cell, shown while the terminal is idle. */
+function createIdleCursor(
+  element: HTMLElement,
+  terminal: GhosttyTerminal,
+): { update(): void; dispose(): void } {
+  const doc = element.ownerDocument;
+  if (!doc?.createElement || typeof element.appendChild !== "function") {
+    return { update() {}, dispose() {} };
+  }
+  const box = doc.createElement("div");
+  box.className = "terminal-idle-cursor";
+  box.setAttribute("aria-hidden", "true");
+  box.dataset.testid = "terminal-idle-cursor";
+  Object.assign(box.style, {
+    position: "absolute",
+    boxSizing: "border-box",
+    border: "1px dotted currentColor",
+    opacity: "0.7",
+    pointerEvents: "none",
+    display: "none",
+  });
+  element.appendChild(box);
+  const update = () => {
+    const metrics = terminal.renderer?.getMetrics?.();
+    const cursor = terminal.buffer?.active;
+    const scrolled = (terminal.getViewportY?.() ?? 0) > 0;
+    if (!idle.has(terminal) || !metrics || !cursor || scrolled) {
+      box.style.display = "none";
+      return;
+    }
+    Object.assign(box.style, {
+      display: "block",
+      left: `${cursor.cursorX * metrics.width}px`,
+      top: `${cursor.cursorY * metrics.height}px`,
+      width: `${metrics.width}px`,
+      height: `${metrics.height}px`,
+    });
+  };
+  const stops = [terminal.onRender, terminal.onCursorMove].map((event) =>
+    event ? subscribe<unknown>(event, () => update()) : () => {},
+  );
+  return {
+    update,
+    dispose() {
+      for (const stop of stops) stop();
+      box.remove();
+    },
   };
 }
 
@@ -259,7 +342,7 @@ function applyHostTheme(
   terminal.write(
     `\x1b]10;${theme.foreground}\x1b\\\x1b]11;${theme.background}\x1b\\`,
   );
-  terminal.renderer?.setTheme?.(theme);
+  terminal.renderer?.setTheme?.(idle.has(terminal) ? { ...theme, cursor: theme.background } : theme);
 }
 
 function themeKey(theme: TerminalHostTheme): string {

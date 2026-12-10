@@ -23,7 +23,7 @@ export type TerminalPluginSettings = {
 export const DEFAULT_TERMINAL_SETTINGS: TerminalPluginSettings = {
   shell: "",
   cwd: "",
-  rexPlacement: "bottom",
+  rexPlacement: "main",
   rexFollowActiveWindow: false,
   rexClaimMode: "manual",
 };

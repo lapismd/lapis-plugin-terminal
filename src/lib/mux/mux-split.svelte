@@ -85,7 +85,11 @@
 {:else}
   <div
     bind:this={container}
-    class={["mux-split", `mux-split--${node.direction}`, { "mux-split--dragging": dragging }]}
+    class={[
+      "mux-split",
+      `mux-split--${node.direction}`,
+      { "mux-split--dragging": dragging, "mux-split--flat": floating },
+    ]}
     data-testid="mux-split"
     data-split-id={node.splitId}
     data-direction={node.direction}
@@ -155,14 +159,29 @@
     touch-action: none;
   }
 
+  /* Docked splits leave a gap between rounded pane cards; the line only
+     appears while the divider is hovered or dragged. */
   .mux-split--row > .mux-split-divider {
-    width: 1px;
+    width: var(--mux-window-gap, 7px);
     cursor: col-resize;
   }
 
   .mux-split--column > .mux-split-divider {
-    height: 1px;
+    height: var(--mux-window-gap, 7px);
     cursor: row-resize;
+  }
+
+  .mux-split:not(.mux-split--flat) > .mux-split-divider::before {
+    background: transparent;
+  }
+
+  /* Floating layers keep flat panes joined by a 1px line. */
+  .mux-split--flat.mux-split--row > .mux-split-divider {
+    width: 1px;
+  }
+
+  .mux-split--flat.mux-split--column > .mux-split-divider {
+    height: 1px;
   }
 
   .mux-split-divider::after {

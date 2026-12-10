@@ -311,6 +311,20 @@ export const WindowHeader: Story = {
         control(canvasElement).calls.find((call) => call.method === "createSession")?.request,
       ).toEqual({ label: "Onboarding" }),
     );
+    // LPT-032: the picker is a searchable command view that can create the
+    // session it does not find.
+    await userEvent.click(canvas.getByTestId("mux-session-menu"));
+    const search = await body.findByTestId("mux-session-search");
+    await userEvent.type(search, "Release");
+    await waitFor(() => expect(body.queryAllByTestId("mux-session-option")).toHaveLength(0));
+    await userEvent.click(body.getByTestId("mux-session-create"));
+    await waitFor(() =>
+      expect(
+        control(canvasElement).calls.filter((call) => call.method === "createSession").at(-1)?.request,
+      ).toEqual({ label: "Release" }),
+    );
+    // LPT-032: hovering a tab reveals its close button.
+    expect(canvas.getAllByTestId("mux-window-tab-close")).toHaveLength(2);
   },
 };
 

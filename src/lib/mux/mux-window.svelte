@@ -354,10 +354,9 @@
     flex: 1;
     min-width: 0;
     min-height: 0;
-    overflow: hidden;
-    border: 1px solid var(--mux-window-border);
-    border-radius: var(--mux-window-radius);
-    background: var(--ui-workspace-view-background);
+    /* Docked panes are separate rounded cards separated by the window gap
+       (LPT-033); only floating layers keep a flat, single-frame structure. */
+    overflow: visible;
     /* Contain divider and pane stacking so floating layers stay on top. */
     isolation: isolate;
   }

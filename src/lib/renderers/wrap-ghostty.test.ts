@@ -92,12 +92,19 @@ describe("ghostty cursor and grid ownership", () => {
   function focusableHost() {
     const listeners = new Map<string, Array<() => void>>();
     const inner = {};
-    const doc = { activeElement: null as unknown, body: {} };
+    // Focus is observed on the document, so a terminal that never held focus
+    // still notices it settling in another pane.
+    const doc = {
+      activeElement: null as unknown,
+      body: {},
+      addEventListener: (type: string, listener: () => void) =>
+        listeners.set(type, [...(listeners.get(type) ?? []), listener]),
+      removeEventListener: () => {},
+    };
     const element = {
       ownerDocument: doc,
       contains: (node: unknown) => node === inner,
-      addEventListener: (type: string, listener: () => void) =>
-        listeners.set(type, [...(listeners.get(type) ?? []), listener]),
+      addEventListener: () => {},
       removeEventListener: () => {},
     } as unknown as HTMLElement;
     const emit = async (type: string, active: unknown) => {
@@ -109,16 +116,24 @@ describe("ghostty cursor and grid ownership", () => {
   }
 
   it("blinks a block cursor only while the terminal holds focus", async () => {
-    const terminal = { ...createTerminal([]), options: {} } as GhosttyTerminal;
+    const themes: Array<{ cursor: string; background: string }> = [];
+    const terminal = {
+      ...createTerminal([]),
+      options: {},
+      renderer: { setTheme: (theme: { cursor: string; background: string }) => void themes.push(theme) },
+    } as GhosttyTerminal;
     const host = focusableHost();
     await wrapGhosttyRenderer(terminal, { fit() {}, dispose() {} }).mount(host.element, {
       focus: false,
     });
-    expect(terminal.options).toMatchObject({ cursorBlink: false, cursorStyle: "underline" });
+    expect(terminal.options).toMatchObject({ cursorBlink: false, cursorStyle: "bar" });
+    // An idle terminal hides its canvas cursor; the dotted outline replaces it.
+    expect(themes.at(-1)!.cursor).toBe(themes.at(-1)!.background);
     await host.emit("focusin", host.inner);
+    expect(themes.at(-1)!.cursor).not.toBe(themes.at(-1)!.background);
     expect(terminal.options).toMatchObject({ cursorBlink: true, cursorStyle: "block" });
     await host.emit("focusout", null);
-    expect(terminal.options).toMatchObject({ cursorBlink: false, cursorStyle: "underline" });
+    expect(terminal.options).toMatchObject({ cursorBlink: false, cursorStyle: "bar" });
   });
 
   it("holds an imposed grid instead of fitting the element", async () => {

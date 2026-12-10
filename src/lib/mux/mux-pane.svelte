@@ -1,10 +1,12 @@
 <script lang="ts">
+  import * as Tooltip from "@lapismd/design-core/shadcn/tooltip";
   import { WorkspaceIcon } from "@lapismd/design-core/workspace/icon";
   import { containsPane, findWindowOfPane, windowPaneIds } from "./mux-layout";
   import { untrack } from "svelte";
   import { attachMuxPaneStream } from "./mux-pane-stream";
   import type { MuxRenderContext } from "./mux-render-context";
   import type { MuxPane } from "./mux-types";
+  import { isUserFocus, trackUserFocus } from "./user-focus";
 
   let {
     context,
@@ -89,44 +91,18 @@
     untrack(() => resendSize?.());
   });
 
-  /** Scale an imposed grid down until it fits the pane, like the Rex app. */
-  function fitImposed(frame: HTMLElement) {
-    const surface = () => frame.querySelector<HTMLElement>(".mux-pane-surface");
-    const apply = () => {
-      const target = surface();
-      if (!target) return;
-      if (!foreign) {
-        if (target.style.getPropertyValue("--mux-scale")) target.style.removeProperty("--mux-scale");
-        return;
-      }
-      const width = target.scrollWidth;
-      const height = target.scrollHeight;
-      if (!width || !height) return;
-      const scale = String(Math.min(1, frame.clientWidth / width, frame.clientHeight / height));
-      if (target.style.getPropertyValue("--mux-scale") !== scale) {
-        target.style.setProperty("--mux-scale", scale);
-      }
-    };
-    const observer = new ResizeObserver(apply);
-    observer.observe(frame);
-    const watch = new MutationObserver(() => {
-      const target = surface();
-      if (target) observer.observe(target);
-      apply();
-    });
-    watch.observe(frame, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "width", "height"] });
-    const target = surface();
-    if (target) observer.observe(target);
-    apply();
-    return () => {
-      observer.disconnect();
-      watch.disconnect();
-    };
-  }
+  $effect(() => {
+    if (root) trackUserFocus(root);
+  });
 
   function focusPane(event: Event) {
     if (readOnly || !pane) return;
-    if (event.type === "focusin" && !ready) return;
+    if (event.type === "focusin") {
+      // Only focus the user moved changes the provider's focused pane; a
+      // renderer mounting in the background must not (LPT-027).
+      const target = event.currentTarget as Element | null;
+      if (!ready || !isUserFocus(target?.ownerDocument)) return;
+    }
     if (!focused) {
       void context.store.command(sessionId, (client) => client.focusPane({ sessionId, paneId }));
     }
@@ -224,7 +200,14 @@
 
 <div
   bind:this={root}
-  class={["mux-pane", { "mux-pane--focused": focused, "mux-pane--foreign": foreign }]}
+  class={[
+    "mux-pane",
+    {
+      "mux-pane--focused": focused,
+      "mux-pane--foreign": foreign,
+      "mux-pane--docked": !floating,
+    },
+  ]}
   role="group"
   aria-label={pane?.label ?? "Terminal pane"}
   data-testid="mux-pane"
@@ -270,6 +253,29 @@
         {@render action(lastPane ? "Close window" : "Close pane", "x", () => void close())}
       </div>
     {/if}
+    {#if foreign && !placeholder && !error}
+      <Tooltip.Provider delayDuration={200}>
+        <Tooltip.Root>
+          <Tooltip.Trigger>
+            {#snippet child({ props })}
+              <button
+                {...props}
+                type="button"
+                class="mux-pane-action mux-pane-claim"
+                aria-label="Take control"
+                data-testid="mux-pane-claim"
+                onclick={takeControl}
+              >
+                <WorkspaceIcon name="mouse-pointer-click" />
+              </button>
+            {/snippet}
+          </Tooltip.Trigger>
+          <Tooltip.Content side="bottom">
+            Take control — another client sets this pane's size
+          </Tooltip.Content>
+        </Tooltip.Root>
+      </Tooltip.Provider>
+    {/if}
   </header>
   {#if placeholder}
     <div class="mux-pane-placeholder" data-testid="mux-pane-placeholder">
@@ -284,15 +290,7 @@
       <p class="mux-pane-placeholder-text">{error}</p>
     </div>
   {:else}
-    {#if foreign}
-      <div class="mux-pane-claim" data-testid="mux-pane-claim">
-        <span>Another client controls this pane's size.</span>
-        <button type="button" class="mux-pane-claim-button" onclick={takeControl}>
-          Take control
-        </button>
-      </div>
-    {/if}
-    <div class="mux-pane-frame" {@attach fitImposed}>
+    <div class="mux-pane-frame">
       {#key streamKey}
         <div
           class="mux-pane-surface terminal-surface"
@@ -335,15 +333,21 @@
     color: var(--ui-workspace-view-foreground);
   }
 
-  /* Like Rex, inactive panes recede behind one grey veil, edge to edge. */
-  .mux-pane:not(.mux-pane--focused) .mux-pane-frame::after {
+  .mux-pane--docked {
+    border: 1px solid var(--mux-window-border, var(--ui-workspace-border, transparent));
+    border-radius: var(--mux-window-radius, 12px);
+  }
+
+  /* Like Rex, inactive panes (header included) recede behind one grey veil. */
+  .mux-pane:not(.mux-pane--focused)::after {
     content: "";
     position: absolute;
     inset: 0;
-    z-index: 1;
+    z-index: 4;
     pointer-events: none;
-    background: color-mix(in srgb, var(--ui-workspace-muted, #f4f4f5) 55%, transparent);
-    backdrop-filter: grayscale(0.6) blur(0.5px);
+    border-radius: inherit;
+    background: color-mix(in srgb, var(--ui-workspace-muted, #f4f4f5) 28%, transparent);
+    backdrop-filter: grayscale(0.35) blur(0.3px);
   }
 
   /* Placeholder text stays readable (WCAG AA) while it recedes. */
@@ -434,7 +438,7 @@
 
   .mux-pane-actions:has(.mux-pane-action--pressed),
   .mux-pane--focused .mux-pane-actions,
-  .mux-pane-header:hover .mux-pane-actions,
+  .mux-pane:hover .mux-pane-actions,
   .mux-pane-actions:focus-within {
     opacity: 1;
   }
@@ -495,13 +499,12 @@
     caret-color: transparent;
   }
 
-  /* An imposed grid keeps its own size and scales down to fit the pane. */
+  /* An imposed grid keeps its own size at the shared terminal font; the pane
+     clips what does not fit, like the Rex app. */
   .mux-pane--foreign .mux-pane-surface {
     flex: none;
     width: max-content;
     height: max-content;
-    transform: scale(var(--mux-scale, 1));
-    transform-origin: top left;
     background: var(--ui-workspace-view-background);
   }
 
@@ -510,24 +513,10 @@
     height: auto;
   }
 
+  /* Always visible on a pane another client sizes (LPT-027). */
   .mux-pane-claim {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.25rem 0.5rem;
-    font-size: 0.75rem;
-    border-bottom: 1px solid var(--ui-workspace-border, var(--border, currentColor));
-  }
-
-  .mux-pane-claim-button {
-    font: inherit;
-    padding: 0.125rem 0.5rem;
-    border-radius: 0.25rem;
-    border: 1px solid var(--ui-workspace-border, var(--border, currentColor));
-    background: var(--ui-workspace-view-background);
-    color: inherit;
-    cursor: pointer;
+    flex: none;
+    color: var(--ui-workspace-accent, var(--primary, #2563eb));
   }
 
   .mux-pane-placeholder {

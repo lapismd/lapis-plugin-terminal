@@ -65,17 +65,21 @@ describe("mux workspace leaf lifecycle (LPT-023, LPT-026)", () => {
     await workspace.attachSession("s");
     await flush();
     expect(opened.map((entry) => entry.state.windowId)).toEqual(windowIds());
-    expect(opened.every((entry) => entry.placement === "bottom")).toBe(true);
+    expect(opened.every((entry) => entry.placement === "main")).toBe(true);
     expect(opened[0]!.state).toEqual({ provider: "fake-mux", sessionId: "s", windowId: windowIds()[0] });
     expect(revealed).toEqual([windowIds()[1]]);
     expect(commits).toContain("sync-terminal-mux-windows");
   });
 
-  it("uses the main-area placement setting", async () => {
-    const { workspace, opened } = setup({ rexPlacement: "main" });
-    await workspace.attachSession("s");
+  it("opens in the main area by default and honours the bottom-panel setting", async () => {
+    const main = setup();
+    await main.workspace.attachSession("s");
     await flush();
-    expect(opened.map((entry) => entry.placement)).toEqual(["main", "main"]);
+    expect(main.opened.map((entry) => entry.placement)).toEqual(["main", "main"]);
+    const bottom = setup({ rexPlacement: "bottom" });
+    await bottom.workspace.attachSession("s");
+    await flush();
+    expect(bottom.opened.map((entry) => entry.placement)).toEqual(["bottom", "bottom"]);
   });
 
   it("opens and closes leaves when the provider adds or removes windows", async () => {

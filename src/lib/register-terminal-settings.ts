@@ -70,7 +70,7 @@ export function registerTerminalSettings(plugin: TerminalPlugin & Plugin): void 
           title: "Rex window placement",
           description:
             "Where attached Rex windows open. Each Rex window gets its own tab.",
-          default: "bottom",
+          default: "main",
         },
         {
           id: TERMINAL_REX_FOLLOW_SETTING_ID,
