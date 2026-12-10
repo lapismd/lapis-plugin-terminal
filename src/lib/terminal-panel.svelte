@@ -236,6 +236,7 @@
 
 <style>
   .terminal-panel {
+    position: relative;
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
@@ -250,11 +251,20 @@
     padding: 0;
   }
 
+  /* Floats over the surface so the first terminal row sits at the top. */
   .terminal-toolbar {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+    z-index: 1;
     display: flex;
-    justify-content: flex-end;
-    padding: 0 0.25rem;
-    flex: 0 0 auto;
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+
+  .terminal-panel:hover .terminal-toolbar,
+  .terminal-toolbar:focus-within {
+    opacity: 1;
   }
 
   .terminal-panel-empty {

@@ -15,7 +15,11 @@ export type GhosttyTerminal = {
     listener: (size: TerminalRendererSize) => void,
   ) => EventSubscription;
   focus?: () => void;
-  options?: { theme?: Partial<TerminalHostTheme> };
+  options?: {
+    theme?: Partial<TerminalHostTheme>;
+    cursorBlink?: boolean;
+    cursorStyle?: "block" | "underline" | "bar";
+  };
   renderer?: { setTheme?(theme: TerminalHostTheme): void };
 };
 
@@ -39,6 +43,8 @@ export function wrapGhosttyRenderer(
   let lastSize: TerminalRendererSize | null = null;
   let opened = false;
   let disposed = false;
+  /** A size another client imposes; fitting to the host is suspended. */
+  let fixed: TerminalRendererSize | null = null;
   const subscriptions: Array<() => void> = [];
 
   return {
@@ -60,11 +66,13 @@ export function wrapGhosttyRenderer(
           for (const listener of resizeListeners) listener(size);
         }),
         observeHostResize(element, () => {
-          if (!disposed) fit.fit();
+          if (!disposed && !fixed) fit.fit();
         }),
         observeHostTheme(element, terminal),
+        observeFocus(element, terminal),
       );
-      fit.fit();
+      if (fixed) terminal.resize(fixed.cols, fixed.rows);
+      else fit.fit();
       if (keepFocus) {
         // Ghostty open() focuses now and again on the next task. Hand focus
         // back so a background mux pane does not take it from the active one.
@@ -103,6 +111,13 @@ export function wrapGhosttyRenderer(
     },
     resize(cols, rows) {
       if (!disposed && opened) terminal.resize(cols, rows);
+    },
+    setFixedSize(size) {
+      if (size?.cols === fixed?.cols && size?.rows === fixed?.rows) return;
+      fixed = size;
+      if (disposed || !opened) return;
+      if (size) terminal.resize(size.cols, size.rows);
+      else fit.fit();
     },
     onData(listener) {
       dataListeners.add(listener);
@@ -174,6 +189,34 @@ function observeHostResize(
   return () => {
     if (timer) clearTimeout(timer);
     observer.disconnect();
+  };
+}
+
+/**
+ * Only the terminal holding keyboard focus shows a blinking block cursor;
+ * the others keep a steady underline so several visible terminals do not
+ * all appear active.
+ */
+function observeFocus(element: HTMLElement, terminal: GhosttyTerminal): () => void {
+  const apply = () => {
+    const active = element.ownerDocument?.activeElement ?? null;
+    const focused = Boolean(active && element.contains(active));
+    terminal.options ??= {};
+    if (terminal.options.cursorBlink !== focused) terminal.options.cursorBlink = focused;
+    const style = focused ? "block" : "underline";
+    if (terminal.options.cursorStyle !== style) terminal.options.cursorStyle = style;
+  };
+  apply();
+  if (typeof element.addEventListener !== "function") return () => {};
+  // Focus moves inside the terminal on the same task; settle before reading.
+  const later = () => queueMicrotask(apply);
+  element.addEventListener("focusin", later);
+  element.addEventListener("focusout", later);
+  const timer = setTimeout(apply, 0);
+  return () => {
+    clearTimeout(timer);
+    element.removeEventListener("focusin", later);
+    element.removeEventListener("focusout", later);
   };
 }
 

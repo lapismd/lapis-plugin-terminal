@@ -87,3 +87,53 @@ describe("terminal mount focus ownership", () => {
     expect(focused).toBe(true);
   });
 });
+
+describe("ghostty cursor and grid ownership", () => {
+  function focusableHost() {
+    const listeners = new Map<string, Array<() => void>>();
+    const inner = {};
+    const doc = { activeElement: null as unknown, body: {} };
+    const element = {
+      ownerDocument: doc,
+      contains: (node: unknown) => node === inner,
+      addEventListener: (type: string, listener: () => void) =>
+        listeners.set(type, [...(listeners.get(type) ?? []), listener]),
+      removeEventListener: () => {},
+    } as unknown as HTMLElement;
+    const emit = async (type: string, active: unknown) => {
+      doc.activeElement = active;
+      for (const listener of listeners.get(type) ?? []) listener();
+      await Promise.resolve();
+    };
+    return { element, inner, emit };
+  }
+
+  it("blinks a block cursor only while the terminal holds focus", async () => {
+    const terminal = { ...createTerminal([]), options: {} } as GhosttyTerminal;
+    const host = focusableHost();
+    await wrapGhosttyRenderer(terminal, { fit() {}, dispose() {} }).mount(host.element, {
+      focus: false,
+    });
+    expect(terminal.options).toMatchObject({ cursorBlink: false, cursorStyle: "underline" });
+    await host.emit("focusin", host.inner);
+    expect(terminal.options).toMatchObject({ cursorBlink: true, cursorStyle: "block" });
+    await host.emit("focusout", null);
+    expect(terminal.options).toMatchObject({ cursorBlink: false, cursorStyle: "underline" });
+  });
+
+  it("holds an imposed grid instead of fitting the element", async () => {
+    const sizes: Array<[number, number]> = [];
+    let fits = 0;
+    const terminal = createTerminal([]);
+    terminal.resize = (cols, rows) => void sizes.push([cols, rows]);
+    const renderer = wrapGhosttyRenderer(terminal, { fit: () => void (fits += 1), dispose() {} });
+    renderer.setFixedSize!({ cols: 120, rows: 40 });
+    await renderer.mount({} as HTMLElement);
+    expect(sizes).toEqual([[120, 40]]);
+    expect(fits).toBe(0);
+    renderer.setFixedSize!({ cols: 120, rows: 40 });
+    expect(sizes).toHaveLength(1);
+    renderer.setFixedSize!(null);
+    expect(fits).toBe(1);
+  });
+});

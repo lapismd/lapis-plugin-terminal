@@ -28,6 +28,7 @@
   const windowId = fake.control.snapshot(MUX_STORY_SESSION).windows[0]!.windowId;
   if (selected === "unavailable") fake.control.setAvailable(false);
   const confirms: string[] = [];
+  const reveals: string[] = [];
   const store = new MuxSessionStore(fake.mux);
   const context: MuxRenderContext = {
     store,
@@ -39,18 +40,34 @@
       confirms.push(request.confirmLabel);
       return true;
     },
+    attachSession: async (sessionId) => {
+      await store.ensureAttached(sessionId);
+    },
+    createSession: async (label) => {
+      const created = await fake.mux.createSession(label ? { label } : {});
+      await store.ensureAttached(created.sessionId);
+    },
+    revealWindow: async (_sessionId, target) => {
+      reveals.push(target);
+    },
   };
   if (selected !== "unavailable") void store.ensureAttached(MUX_STORY_SESSION);
   onDestroy(() => store.dispose());
 
   function expose(
-    element: HTMLElement & { __muxControl?: FakeMuxControl; __muxConfirms?: string[] },
+    element: HTMLElement & {
+      __muxControl?: FakeMuxControl;
+      __muxConfirms?: string[];
+      __muxReveals?: string[];
+    },
   ) {
     element.__muxControl = fake.control;
     element.__muxConfirms = confirms;
+    element.__muxReveals = reveals;
     return () => {
       delete element.__muxControl;
       delete element.__muxConfirms;
+      delete element.__muxReveals;
     };
   }
 </script>

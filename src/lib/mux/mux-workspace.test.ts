@@ -133,6 +133,32 @@ describe("mux workspace leaf lifecycle (LPT-023, LPT-026)", () => {
     expect(control.snapshot("s").windows).toHaveLength(2);
   });
 
+  it("creates a named session and opens its windows (LPT-032)", async () => {
+    const { workspace, control, opened } = setup({ shell: "/bin/zsh" });
+    const view = await workspace.createSession("  Onboarding ");
+    await flush();
+    expect(control.calls.find((call) => call.method === "createSession")?.request).toEqual({
+      label: "Onboarding",
+      shell: "/bin/zsh",
+    });
+    expect(view?.label).toBe("Onboarding");
+    expect(opened.map((entry) => entry.state.sessionId)).toContain(view!.sessionId);
+  });
+
+  it("reveals a window's leaf, reopening it when it was closed (LPT-032)", async () => {
+    const { workspace, leaves, opened, revealed, windowIds } = setup();
+    await workspace.attachSession("s");
+    await flush();
+    const [first, second] = windowIds();
+    await workspace.revealWindow("s", first!);
+    expect(revealed.at(-1)).toBe(first);
+    const count = opened.length;
+    leaves.find((leaf) => leaf.muxState.windowId === second)!.close();
+    await workspace.revealWindow("s", second!);
+    expect(opened).toHaveLength(count + 1);
+    expect(revealed.at(-1)).toBe(second);
+  });
+
   it("keeps the session attached when a leaf moves (unload then load)", async () => {
     const { workspace, control, leaves, makeLeaf, runDeferred } = setup();
     await workspace.attachSession("s");

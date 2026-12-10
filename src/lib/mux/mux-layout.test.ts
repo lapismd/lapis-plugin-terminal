@@ -8,6 +8,7 @@ import {
   isNewerView,
   layoutRects,
   moveBounds,
+  muxWindowTitle,
   paneIds,
   planLeafSync,
   ratioFromPointer,
@@ -145,3 +146,25 @@ describe("floating layer movement (LPT-031)", () => {
   });
 });
 
+describe("window leaf titles (LPT-032)", () => {
+  const window = (windowId: string, label: string) => ({
+    windowId,
+    label,
+    focusedPaneId: null,
+    zoomedPaneId: null,
+    layers: [],
+  });
+
+  it("names the session, adding the window only when there are several", () => {
+    const one = { ...view(1), label: "Onboarding", windows: [window("w1", "zsh")] };
+    expect(muxWindowTitle(one, "w1")).toBe("Onboarding");
+    const two = { ...one, windows: [window("w1", "zsh"), window("w2", "logs")] };
+    expect(muxWindowTitle(two, "w2")).toBe("Onboarding · logs");
+  });
+
+  it("falls back to the window label for an unnamed session", () => {
+    const unnamed = { ...view(1), label: "s", windows: [window("w1", "zsh")] };
+    expect(muxWindowTitle(unnamed, "w1")).toBe("zsh");
+    expect(muxWindowTitle(null, "w1")).toBe("Terminal window");
+  });
+});

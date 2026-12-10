@@ -264,6 +264,11 @@ export const OwnedByAnotherClient: Story = {
     const pane = canvas.getByTestId("mux-pane");
     expect(pane).toHaveAttribute("data-ownership", "other");
     expect(control(canvasElement).resizes).toEqual([]);
+    // The renderer holds the provider's grid instead of fitting the pane.
+    const size = control(canvasElement).snapshot(MUX_STORY_SESSION).panes[
+      pane.dataset.paneId!
+    ]!.size!;
+    expect(canvas.getByTestId("mux-pane-surface")).toHaveAttribute("data-cols", String(size.cols));
     await userEvent.click(canvas.getByRole("button", { name: "Take control" }));
     await waitFor(() => expect(pane).toHaveAttribute("data-ownership", "self"));
     expect(canvas.queryByRole("button", { name: "Take control" })).toBeNull();
@@ -274,6 +279,38 @@ export const OwnedByAnotherClient: Story = {
         (call) => call.method === "claimPane" && (call.request as { mode: string }).mode === "take",
       ),
     ).toBe(true);
+  },
+};
+
+export const WindowHeader: Story = {
+  args: { scenario: "two-way" },
+  play: async ({ canvasElement }) => {
+    const canvas = await panes(canvasElement, 2, 2);
+    const root = canvasElement.querySelector<HTMLElement & { __muxReveals?: string[] }>(
+      '[data-testid="mux-story"]',
+    )!;
+    expect(canvas.getByTestId("mux-session-label")).toHaveTextContent("work");
+    expect(canvas.getAllByRole("tab")).toHaveLength(1);
+    expect(canvas.getByRole("tab")).toHaveAttribute("aria-selected", "true");
+    await userEvent.click(canvas.getByRole("button", { name: "New window" }));
+    await waitFor(() => expect(canvas.getAllByRole("tab")).toHaveLength(2));
+    const added = canvas.getAllByRole("tab")[1]!;
+    expect(added).toHaveAttribute("aria-selected", "false");
+    await userEvent.click(added);
+    expect(root.__muxReveals).toEqual([added.dataset.windowId]);
+    // LPT-032: a new session is named in the header before it is created.
+    await userEvent.click(canvas.getByTestId("mux-session-menu"));
+    const body = within(canvasElement.ownerDocument.body);
+    await waitFor(() => expect(body.getAllByTestId("mux-session-option")).toHaveLength(1));
+    await userEvent.click(body.getByTestId("mux-session-new"));
+    const name = await canvas.findByRole("textbox", { name: "New session name" });
+    await waitFor(() => expect(name).toHaveFocus());
+    await userEvent.type(name, "Onboarding{Enter}");
+    await waitFor(() =>
+      expect(
+        control(canvasElement).calls.find((call) => call.method === "createSession")?.request,
+      ).toEqual({ label: "Onboarding" }),
+    );
   },
 };
 

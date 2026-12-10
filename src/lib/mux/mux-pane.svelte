@@ -77,10 +77,52 @@
   // Ownership changes keep the renderer; only a new stream remounts it.
   let streamKey = $derived(`${pane?.streamId ?? ""}:${readOnly}`);
   let resendSize: (() => void) | null = null;
+  /** The grid another client imposes; the renderer holds it (LPT-027). */
+  let imposed = $derived(
+    foreign && pane?.size ? { cols: pane.size.cols, rows: pane.size.rows } : null,
+  );
 
   $effect(() => {
-    if (pane?.ownership === "self") untrack(() => resendSize?.());
+    void imposed?.cols;
+    void imposed?.rows;
+    void pane?.ownership;
+    untrack(() => resendSize?.());
   });
+
+  /** Scale an imposed grid down until it fits the pane, like the Rex app. */
+  function fitImposed(frame: HTMLElement) {
+    const surface = () => frame.querySelector<HTMLElement>(".mux-pane-surface");
+    const apply = () => {
+      const target = surface();
+      if (!target) return;
+      if (!foreign) {
+        if (target.style.getPropertyValue("--mux-scale")) target.style.removeProperty("--mux-scale");
+        return;
+      }
+      const width = target.scrollWidth;
+      const height = target.scrollHeight;
+      if (!width || !height) return;
+      const scale = String(Math.min(1, frame.clientWidth / width, frame.clientHeight / height));
+      if (target.style.getPropertyValue("--mux-scale") !== scale) {
+        target.style.setProperty("--mux-scale", scale);
+      }
+    };
+    const observer = new ResizeObserver(apply);
+    observer.observe(frame);
+    const watch = new MutationObserver(() => {
+      const target = surface();
+      if (target) observer.observe(target);
+      apply();
+    });
+    watch.observe(frame, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "width", "height"] });
+    const target = surface();
+    if (target) observer.observe(target);
+    apply();
+    return () => {
+      observer.disconnect();
+      watch.disconnect();
+    };
+  }
 
   function focusPane(event: Event) {
     if (readOnly || !pane) return;
@@ -161,6 +203,7 @@
         ? () => client.openStream!({ sessionId, paneId })
         : undefined,
       canResize: () => !readOnly && pane?.ownership !== "other",
+      fixedSize: () => (readOnly ? null : imposed),
       focus: focused && !readOnly,
       readOnly,
       onGone: () => {
@@ -172,8 +215,8 @@
       onReady: () => {
         ready = true;
       },
-      onResizeControl: (resend) => {
-        resendSize = resend;
+      onResizeControl: (sync) => {
+        resendSize = sync;
       },
     });
   }
@@ -249,13 +292,13 @@
         </button>
       </div>
     {/if}
-    <div class="mux-pane-frame">
+    <div class="mux-pane-frame" {@attach fitImposed}>
       {#key streamKey}
         <div
           class="mux-pane-surface terminal-surface"
           data-testid="mux-pane-surface"
-          style:--mux-cols={foreign && pane?.size ? pane.size.cols : null}
-          style:--mux-rows={foreign && pane?.size ? pane.size.rows : null}
+          data-cols={imposed?.cols}
+          data-rows={imposed?.rows}
           {@attach attachStream}
         ></div>
       {/key}
@@ -292,8 +335,17 @@
     color: var(--ui-workspace-view-foreground);
   }
 
-  /* Like Rex, inactive panes recede until focused. */
-  .mux-pane:not(.mux-pane--focused) .mux-pane-frame,
+  /* Like Rex, inactive panes recede behind a soft grey veil until focused. */
+  .mux-pane:not(.mux-pane--focused) {
+    background: color-mix(in srgb, var(--ui-workspace-muted, #f4f4f5) 70%, var(--ui-workspace-view-background));
+  }
+
+  .mux-pane:not(.mux-pane--focused) .mux-pane-frame {
+    opacity: 0.55;
+    filter: grayscale(0.6) blur(0.35px);
+  }
+
+  /* Placeholder text stays readable (WCAG AA) while it recedes. */
   .mux-pane:not(.mux-pane--focused) .mux-pane-placeholder {
     opacity: 0.72;
   }
@@ -424,7 +476,7 @@
     min-height: 0;
     align-items: flex-start;
     justify-content: flex-start;
-    padding: 0 0.875rem 0.5rem;
+    overflow: hidden;
   }
 
   .mux-pane--foreign .mux-pane-frame {
@@ -440,13 +492,21 @@
     min-width: 0;
     min-height: 0;
     caret-color: transparent;
-    font: 13px/1.2 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 
+  /* An imposed grid keeps its own size and scales down to fit the pane. */
   .mux-pane--foreign .mux-pane-surface {
-    width: min(100%, calc(var(--mux-cols, 80) * 1ch));
-    height: min(100%, calc(var(--mux-rows, 24) * 1lh));
+    flex: none;
+    width: max-content;
+    height: max-content;
+    transform: scale(var(--mux-scale, 1));
+    transform-origin: center;
     background: var(--ui-workspace-view-background);
+  }
+
+  .mux-pane--foreign :global(.mux-pane-surface canvas) {
+    display: block;
+    height: auto;
   }
 
   .mux-pane-claim {
