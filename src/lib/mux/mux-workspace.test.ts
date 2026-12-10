@@ -11,7 +11,7 @@ const flush = async () => {
   }
 };
 
-function setup(settings: Partial<TerminalPluginSettings> = {}) {
+function setup(settings: Partial<TerminalPluginSettings> = {}, remoteHostId?: string) {
   const fake = createFakeMuxTerminalClient();
   fake.control.seedSession({
     sessionId: "s",
@@ -53,6 +53,7 @@ function setup(settings: Partial<TerminalPluginSettings> = {}) {
     },
     commitLayout: (operation) => commits.push(operation),
     defer: (run) => deferred.push(run),
+    ...(remoteHostId ? { remote: { hostId: remoteHostId, client: () => fake.mux } } : {}),
   });
   const windowIds = () => fake.control.snapshot("s").windows.map((window) => window.windowId);
   const runDeferred = () => deferred.splice(0).forEach((run) => run());
@@ -147,6 +148,28 @@ describe("mux workspace leaf lifecycle (LPT-023, LPT-026)", () => {
     });
     expect(view?.label).toBe("Onboarding");
     expect(opened.map((entry) => entry.state.sessionId)).toContain(view!.sessionId);
+  });
+
+  it("addresses an added host: leaves carry hostId and no cwd is sent (LPT-037)", async () => {
+    const { workspace, control, opened } = setup({ cwd: "/srv/notes" }, "host-1");
+    expect(workspace.hostId).toBe("host-1");
+    const view = await workspace.createSession("Remote");
+    await flush();
+    expect(control.calls.find((call) => call.method === "createSession")?.request).toEqual({
+      label: "Remote",
+    });
+    const states = opened.filter((entry) => entry.state.sessionId === view!.sessionId);
+    expect(states.length).toBeGreaterThan(0);
+    for (const { state } of states) expect(state.hostId).toBe("host-1");
+  });
+
+  it("leaves on the server's own Rex carry no hostId (LPT-037)", async () => {
+    const { workspace, opened } = setup({ cwd: "/srv/notes" });
+    expect(workspace.hostId).toBeNull();
+    await workspace.attachSession("s");
+    await flush();
+    expect(opened.length).toBeGreaterThan(0);
+    for (const { state } of opened) expect(state).not.toHaveProperty("hostId");
   });
 
   it("reveals a window's leaf, reopening it when it was closed (LPT-032)", async () => {

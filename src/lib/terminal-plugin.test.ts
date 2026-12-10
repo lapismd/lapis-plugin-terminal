@@ -161,7 +161,9 @@ describe("terminal multiplexer contracts", () => {
       expect(commands).toContain(`id: "${id}"`);
     }
     expect(commands).toContain("MuxSessionPicker");
-    expect(commands).toContain("listSessions");
+    // Sessions are listed across every target Rex (LPT-037).
+    expect(commands).toContain("muxSessionChoices");
+    expect(muxSource("mux-hosts.ts")).toContain("listSessions");
     expect(commands).toContain("promptConfirm");
   });
 

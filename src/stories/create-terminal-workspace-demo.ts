@@ -6,22 +6,33 @@ import {
 } from "@lapis-notes/api";
 import { TERMINAL_VIEW_TYPE, TerminalPlugin } from "../lib";
 import type { FakeMuxControl } from "../lib/mux/fake-mux-client";
+import type { FakeMuxHostsControl } from "../lib/mux/fake-mux-hosts";
+import { REX_HOSTS_SECTION_ID } from "../lib/register-rex-hosts-settings";
+import { getWorkspaceHostBinding } from "@lapis-notes/api/workspace-host";
+import { rexHostsScenario, type RexHostsScenario } from "./rex-hosts-scenarios";
 import { MUX_STORY_SESSION } from "./mux-story-scenarios";
 import { createStoryTerminalClient } from "./story-terminal-client";
 
-export type TerminalWorkspaceDemoMode = "rex" | "terminal";
+export type TerminalWorkspaceDemoMode = "rex" | "terminal" | "settings";
 
 /**
  * Boot a real Lapis App with the Terminal plugin over the story terminal
  * client: `rex` attaches the "Onboarding" Rex session (main area by default),
- * `terminal` opens the Terminal panel.
+ * `terminal` opens the Terminal panel, `settings` opens Settings on the Rex
+ * hosts section for the given scenario (LPT-036).
  */
-export async function bootTerminalWorkspaceDemo(mode: TerminalWorkspaceDemoMode): Promise<{
+export async function bootTerminalWorkspaceDemo(
+  mode: TerminalWorkspaceDemoMode,
+  scenario: RexHostsScenario = "connected",
+): Promise<{
   app: App;
   control: FakeMuxControl;
+  hostsControl: FakeMuxHostsControl;
   dispose: () => Promise<void>;
 }> {
-  const story = createStoryTerminalClient();
+  const rex = rexHostsScenario(scenario);
+  const story = createStoryTerminalClient(rex.options);
+  if (!rex.available) story.control.setAvailable(false, "Rex is not enabled");
   const app = new App({
     version: "0.0.1-story",
     configPath: ".lapis/app.json",
@@ -70,13 +81,18 @@ export async function bootTerminalWorkspaceDemo(mode: TerminalWorkspaceDemoMode)
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
     app.workspace.setBottomPanelOpen(false);
-  } else {
+  } else if (mode === "terminal") {
     await plugin.createTerminal();
+  } else {
+    getWorkspaceHostBinding(app.workspace).controller.settings.open({
+      sectionId: REX_HOSTS_SECTION_ID,
+    });
   }
 
   return {
     app,
     control: story.control,
+    hostsControl: rex.hostsControl,
     dispose: async () => {
       for (const loaded of [...app.plugins.corePlugins].reverse()) {
         await loaded.disable().catch(() => undefined);

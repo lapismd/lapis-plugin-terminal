@@ -39,7 +39,7 @@ export class MuxWindowView extends View implements MuxWindowLeaf {
   getDisplayText(): string {
     const state = this.#state;
     if (!state) return "Terminal window";
-    const view = this.plugin.mux.store()?.view(state.sessionId);
+    const view = this.plugin.muxFor(state.hostId).store()?.view(state.sessionId);
     return muxWindowTitle(view, state.windowId);
   }
 
@@ -69,7 +69,7 @@ export class MuxWindowView extends View implements MuxWindowLeaf {
 
   onload(): void {
     if (this.#state) {
-      this.plugin.mux.register(this);
+      this.plugin.muxFor(this.#state?.hostId).register(this);
       this.#registered = true;
     }
     this.#stopHost = this.plugin.onHostChange(() => this.#remount());
@@ -79,7 +79,7 @@ export class MuxWindowView extends View implements MuxWindowLeaf {
   #remount(): void {
     if (this.#component) void unmount(this.#component);
     const state = this.muxState;
-    const context = this.plugin.mux.context();
+    const context = this.plugin.muxFor(this.#state?.hostId).context();
     this.#component = mount(MuxWindow, {
       target: this.containerEl,
       props: {
@@ -87,7 +87,7 @@ export class MuxWindowView extends View implements MuxWindowLeaf {
         provider: state.provider,
         sessionId: state.sessionId,
         windowId: state.windowId,
-        available: Boolean(this.#state) && this.plugin.mux.available,
+        available: Boolean(this.#state) && this.plugin.muxFor(this.#state?.hostId).available,
       },
     }) as Record<string, unknown>;
   }
@@ -112,7 +112,7 @@ export class MuxWindowView extends View implements MuxWindowLeaf {
   onunload(): void {
     this.#stopHost?.();
     this.#stopHost = null;
-    if (this.#registered) this.plugin.mux.unregister(this);
+    if (this.#registered) this.plugin.muxFor(this.#state?.hostId).unregister(this);
     this.#registered = false;
     if (this.#component) void unmount(this.#component);
     this.#component = null;

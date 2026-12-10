@@ -118,10 +118,82 @@ export type MuxCreateSessionOptions = {
   shell?: string;
 };
 
+/** Where a client's own Rex runs (LPT-036). */
+export type MuxLocation = "local" | "forwarded";
+
+/** Why an added Rex host is not reachable. Each code has fixed text. */
+export type MuxHostProblem =
+  | "credentials_locked"
+  | "host_key_unknown"
+  | "host_key_changed"
+  | "auth_failed"
+  | "unreachable"
+  | "rex_unavailable";
+
+export type MuxHostStatus = {
+  connected: boolean;
+  problem?: MuxHostProblem | null;
+  /** The Rex Server's own host ID, once connected. */
+  rexHostId?: string | null;
+};
+
+/** A secret-free Rex host reached over SSH. */
+export type MuxHost = {
+  hostId: string;
+  label: string;
+  hostname: string;
+  port: number;
+  username: string;
+  remoteSocket?: string | null;
+  /** The OpenSSH public key to add to the host's `authorized_keys`. */
+  publicKey: string;
+  /** The trusted `SHA256:` host-key fingerprint. */
+  fingerprint?: string | null;
+  status: MuxHostStatus;
+};
+
+export type MuxHostTarget = {
+  label: string;
+  hostname: string;
+  port?: number;
+  username: string;
+  remoteSocket?: string;
+};
+
+export type MuxHostKeyInput = { kind: "generate" } | { kind: "import"; privateKey: string };
+
+export type MuxHostProbe = {
+  fingerprint: string | null;
+  problem: MuxHostProblem | null;
+};
+
+/**
+ * Optional capability to manage Rex hosts reached over SSH (LPT-036). Keys
+ * stay with the host: no method returns a private key.
+ */
+export type TerminalMuxHosts = {
+  list(): Promise<MuxHost[]>;
+  add(request: MuxHostTarget & { key: MuxHostKeyInput }): Promise<MuxHost>;
+  /** Changing the target drops the trusted fingerprint. */
+  update(hostId: string, patch: Partial<MuxHostTarget>): Promise<MuxHost>;
+  probe(hostId: string): Promise<MuxHostProbe>;
+  trust(hostId: string, fingerprint: string): Promise<MuxHost>;
+  connect(hostId: string): Promise<MuxHost>;
+  remove(hostId: string): Promise<void>;
+  /** The same client for a host on every call (LPT-037). */
+  client(hostId: string): TerminalMuxClient;
+};
+
 export type TerminalMuxClient = {
   readonly provider: string;
   readonly available: boolean;
   readonly reason: string | null;
+  /** Where this client's own Rex runs, once known (LPT-036). */
+  readonly location?: MuxLocation | null;
+  /** This client's Rex Server host ID, once connected. */
+  readonly rexHostId?: string | null;
+  /** Optional Rex hosts reached over SSH (LPT-036). */
+  readonly hosts?: TerminalMuxHosts;
   listSessions(): Promise<MuxSessionSummary[]>;
   createSession(options?: MuxCreateSessionOptions): Promise<MuxSessionSummary>;
   attach(sessionId: string): Promise<MuxSessionView>;

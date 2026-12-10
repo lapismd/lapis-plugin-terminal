@@ -3,12 +3,18 @@
   import { onMount } from "svelte";
   import StoryWorkspaceShell from "./StoryWorkspaceShell.svelte";
   import type { FakeMuxControl } from "../lib/mux/fake-mux-client";
+  import type { FakeMuxHostsControl } from "../lib/mux/fake-mux-hosts";
+  import type { RexHostsScenario } from "./rex-hosts-scenarios";
   import {
     bootTerminalWorkspaceDemo,
     type TerminalWorkspaceDemoMode,
   } from "./create-terminal-workspace-demo";
 
-  let { mode = "rex" }: { mode?: TerminalWorkspaceDemoMode } = $props();
+  let {
+    mode = "rex",
+    scenario = "connected",
+  }: { mode?: TerminalWorkspaceDemoMode; scenario?: RexHostsScenario } = $props();
+  let hostsControl = $state<FakeMuxHostsControl | null>(null);
 
   let app = $state<App | null>(null);
   let control = $state<FakeMuxControl | null>(null);
@@ -18,23 +24,30 @@
 
   $effect(() => {
     if (!root || !app || !control) return;
-    const owned = root as HTMLDivElement & { __lapisApp?: App; __muxControl?: FakeMuxControl };
+    const owned = root as HTMLDivElement & {
+      __lapisApp?: App;
+      __muxControl?: FakeMuxControl;
+      __hostsControl?: FakeMuxHostsControl | null;
+    };
     owned.__lapisApp = app;
     owned.__muxControl = control;
+    owned.__hostsControl = hostsControl;
     return () => {
       delete owned.__lapisApp;
       delete owned.__muxControl;
+      delete owned.__hostsControl;
     };
   });
 
   onMount(() => {
     let cancelled = false;
-    const runtime = bootTerminalWorkspaceDemo(mode);
+    const runtime = bootTerminalWorkspaceDemo(mode, scenario);
     void runtime
       .then((booted) => {
         if (cancelled) return;
         app = booted.app;
         control = booted.control;
+        hostsControl = booted.hostsControl;
         status = "ready";
       })
       .catch((error: unknown) => {

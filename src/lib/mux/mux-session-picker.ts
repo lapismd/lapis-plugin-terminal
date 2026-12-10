@@ -1,32 +1,62 @@
 import { FuzzySuggestModal, type App } from "@lapis-notes/api";
+import type { MuxSessionChoice, MuxTarget } from "./mux-hosts";
 import type { MuxSessionSummary } from "./mux-types";
 
-export function describeMuxSession(session: MuxSessionSummary): string {
+export function describeMuxSession(session: MuxSessionSummary, host?: string): string {
   const windows = `${session.windowCount} window${session.windowCount === 1 ? "" : "s"}`;
-  return `${session.label || session.sessionId} (${windows})`;
+  const name = `${session.label || session.sessionId} (${windows})`;
+  return host ? `${host} · ${name}` : name;
 }
 
-/** Picker over `listSessions` for the attach command (LPT-022). */
-export class MuxSessionPicker extends FuzzySuggestModal<MuxSessionSummary> {
+/** Picker over every target's `listSessions` for the attach command (LPT-022, LPT-037). */
+export class MuxSessionPicker extends FuzzySuggestModal<MuxSessionChoice> {
+  readonly #labelled: boolean;
+
   constructor(
     app: App,
-    private readonly sessions: MuxSessionSummary[],
-    private readonly onPick: (session: MuxSessionSummary) => void,
+    private readonly choices: MuxSessionChoice[],
+    private readonly onPick: (choice: MuxSessionChoice) => void,
   ) {
     super(app);
+    this.#labelled = new Set(choices.map((choice) => choice.target.hostId)).size > 1;
     this.setPlaceholder("Attach to a Rex session…");
     this.emptyStateText = "No matching sessions";
   }
 
-  getItems(): MuxSessionSummary[] {
-    return this.sessions;
+  getItems(): MuxSessionChoice[] {
+    return this.choices;
   }
 
-  getItemText(session: MuxSessionSummary): string {
-    return describeMuxSession(session);
+  getItemText(choice: MuxSessionChoice): string {
+    return describeMuxSession(choice.session, this.#labelled ? choice.target.label : undefined);
   }
 
-  onChooseItem(session: MuxSessionSummary): void {
-    this.onPick(session);
+  onChooseItem(choice: MuxSessionChoice): void {
+    this.onPick(choice);
+  }
+}
+
+/** Asks where a new session runs when several Rex targets exist (LPT-037). */
+export class MuxTargetPicker extends FuzzySuggestModal<MuxTarget> {
+  constructor(
+    app: App,
+    private readonly targets: MuxTarget[],
+    private readonly onPick: (target: MuxTarget) => void,
+  ) {
+    super(app);
+    this.setPlaceholder("Create the Rex session on…");
+    this.emptyStateText = "No matching Rex hosts";
+  }
+
+  getItems(): MuxTarget[] {
+    return this.targets;
+  }
+
+  getItemText(target: MuxTarget): string {
+    return target.label;
+  }
+
+  onChooseItem(target: MuxTarget): void {
+    this.onPick(target);
   }
 }

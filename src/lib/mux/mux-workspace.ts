@@ -17,6 +17,11 @@ export type MuxWindowLeaf = {
 
 export type MuxWorkspaceHost = {
   sessions(): TerminalSessionClient;
+  /**
+   * The added Rex host this workspace mirrors, with its client (LPT-037).
+   * Without it, the workspace mirrors `sessions().mux`.
+   */
+  remote?: { hostId: string; client(): TerminalMuxClient | null };
   settings(): TerminalPluginSettings;
   createRenderer(): Promise<TerminalRenderer>;
   /** Open a new leaf at `placement` with `terminal-mux` state. */
@@ -44,7 +49,18 @@ export class MuxWorkspace {
   constructor(private readonly host: MuxWorkspaceHost) {}
 
   get mux(): TerminalMuxClient | null {
+    if (this.host.remote) return this.host.remote.client();
     return this.host.sessions().mux ?? null;
+  }
+
+  /** The added Rex host this workspace mirrors, or null for the host's own Rex. */
+  get hostId(): string | null {
+    return this.host.remote?.hostId ?? null;
+  }
+
+  #state(provider: string, sessionId: string, windowId: string): TerminalMuxViewState {
+    const hostId = this.hostId;
+    return hostId ? { provider, sessionId, windowId, hostId } : { provider, sessionId, windowId };
   }
 
   get available(): boolean {
@@ -94,10 +110,11 @@ export class MuxWorkspace {
     if (!mux) throw new Error("Terminal multiplexer is unavailable");
     const settings = this.host.settings();
     const name = label?.trim();
+    // A vault path names this machine, not an added host (LPT-037).
     const created = await mux.createSession({
       ...(name ? { label: name } : {}),
       ...(settings.shell ? { shell: settings.shell } : {}),
-      ...(settings.cwd ? { cwd: settings.cwd } : {}),
+      ...(settings.cwd && !this.hostId ? { cwd: settings.cwd } : {}),
     });
     return this.attachSession(created.sessionId);
   }
@@ -114,7 +131,7 @@ export class MuxWorkspace {
     const provider = this.store()?.provider;
     if (!provider) return;
     await this.host.openLeaf(
-      { provider, sessionId, windowId },
+      this.#state(provider, sessionId, windowId),
       this.host.settings().rexPlacement,
     );
     this.host.commitLayout("open-terminal-mux-window");
@@ -228,10 +245,7 @@ export class MuxWorkspace {
     }
     const placement = this.host.settings().rexPlacement;
     for (const windowId of plan.open) {
-      await this.host.openLeaf(
-        { provider: view.provider, sessionId: view.sessionId, windowId },
-        placement,
-      );
+      await this.host.openLeaf(this.#state(view.provider, view.sessionId, windowId), placement);
       changed = true;
     }
     if (changed) this.host.commitLayout("sync-terminal-mux-windows");

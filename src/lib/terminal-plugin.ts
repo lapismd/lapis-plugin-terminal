@@ -9,7 +9,9 @@ import {
 import { registerMuxCommands } from "./mux/mux-commands";
 import { TERMINAL_MUX_VIEW_TYPE, type TerminalMuxViewState } from "./mux/mux-view-type";
 import { MuxWindowView } from "./mux/mux-window-view";
+import type { TerminalMuxClient } from "./mux/mux-types";
 import { MuxWorkspace } from "./mux/mux-workspace";
+import { registerRexHostsSettings } from "./register-rex-hosts-settings";
 import { registerTerminalSettings } from "./register-terminal-settings";
 import {
   createGhosttyRenderer,
@@ -50,18 +52,10 @@ export class TerminalPlugin extends Plugin {
   #hostListeners = new Set<() => void>();
   #hostGeneration = 0;
   #nextTerminalNumber = 1;
-  readonly mux: MuxWorkspace = new MuxWorkspace({
-    sessions: () => this.#sessions,
-    settings: () => this.getSettings(),
-    createRenderer: () => this.createRenderer(),
-    openLeaf: async (state, placement) => {
-      await this.openMuxLeaf(state, placement);
-    },
-    commitLayout: (operation) =>
-      this.app.workspace.requestSaveLayout({ source: "api", operation }),
-    confirm: ({ document, ...options }) =>
-      promptConfirm(document, { ...options, confirmVariant: "destructive" }),
-  });
+  /** Mirrors the host's own Rex (`sessions.mux`). */
+  readonly mux: MuxWorkspace = this.#muxWorkspace();
+  /** One workspace per added Rex host, keyed by host ID (LPT-037). */
+  readonly #hostMux = new Map<string, MuxWorkspace>();
 
   constructor(
     app: App,
@@ -76,6 +70,41 @@ export class TerminalPlugin extends Plugin {
 
   get sessions(): TerminalSessionClient {
     return this.#sessions;
+  }
+
+  /** The workspace for an added Rex host, or the host's own Rex without one. */
+  muxFor(hostId?: string | null): MuxWorkspace {
+    if (!hostId) return this.mux;
+    let workspace = this.#hostMux.get(hostId);
+    if (!workspace) {
+      workspace = this.#muxWorkspace({
+        hostId,
+        client: () => this.#sessions.mux?.hosts?.client(hostId) ?? null,
+      });
+      this.#hostMux.set(hostId, workspace);
+    }
+    return workspace;
+  }
+
+  /** Workspaces for added hosts that have been used. */
+  hostWorkspaces(): MuxWorkspace[] {
+    return [...this.#hostMux.values()];
+  }
+
+  #muxWorkspace(remote?: { hostId: string; client(): TerminalMuxClient | null }): MuxWorkspace {
+    return new MuxWorkspace({
+      sessions: () => this.#sessions,
+      ...(remote ? { remote } : {}),
+      settings: () => this.getSettings(),
+      createRenderer: () => this.createRenderer(),
+      openLeaf: async (state, placement) => {
+        await this.openMuxLeaf(state, placement);
+      },
+      commitLayout: (operation) =>
+        this.app.workspace.requestSaveLayout({ source: "api", operation }),
+      confirm: ({ document, ...options }) =>
+        promptConfirm(document, { ...options, confirmVariant: "destructive" }),
+    });
   }
 
   get hostGeneration(): number {
@@ -122,6 +151,7 @@ export class TerminalPlugin extends Plugin {
   async onload(): Promise<void> {
     this.#settingsStore.hydrate(await this.loadData());
     registerTerminalSettings(this);
+    registerRexHostsSettings(this);
     this.registerView(
       TERMINAL_VIEW_TYPE,
       (leaf: WorkspaceLeaf) => new TerminalView(leaf, this),
@@ -145,7 +175,11 @@ export class TerminalPlugin extends Plugin {
       { kind: "internal" },
     );
     registerMuxCommands(this);
-    this.register(() => this.mux.dispose());
+    this.register(() => {
+      this.mux.dispose();
+      for (const workspace of this.#hostMux.values()) workspace.dispose();
+      this.#hostMux.clear();
+    });
     this.addRibbonIcon("square-terminal", "Open Terminal", () => {
       void this.openTerminal();
     });
