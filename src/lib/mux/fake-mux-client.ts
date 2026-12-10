@@ -279,6 +279,8 @@ export function createFakeMuxTerminalClient(
     return null;
   };
 
+  /** The label each session started with; an empty rename restores it. */
+  const defaultLabels = new Map<string, string>();
   const seedSession = (spec: FakeMuxSessionSpec): MuxSessionView => {
     const view: MuxSessionView = {
       provider: FAKE_MUX_PROVIDER,
@@ -289,6 +291,7 @@ export function createFakeMuxTerminalClient(
       windows: [],
       panes: {},
     };
+    defaultLabels.set(view.sessionId, spec.label);
     view.windows = spec.windows.map((window) => buildWindow(view, window));
     view.activeWindowId = view.windows[spec.activeWindow ?? 0]?.windowId ?? null;
     relayout(view);
@@ -347,6 +350,22 @@ export function createFakeMuxTerminalClient(
       view.activeWindowId = window.windowId;
       commit(view);
       return { windowId: window.windowId };
+    },
+    async renameSession(request) {
+      await record("renameSession", request);
+      const view = requireSession(request.sessionId);
+      const label = request.label.trim();
+      view.label = label || (defaultLabels.get(view.sessionId) ?? view.sessionId);
+      commit(view);
+    },
+    async renameWindow(request) {
+      await record("renameWindow", request);
+      const view = requireSession(request.sessionId);
+      const window = view.windows.find((entry) => entry.windowId === request.windowId);
+      if (!window) throw new Error(`Window ${request.windowId} is unavailable`);
+      const label = request.label.trim();
+      window.label = label || `Window ${window.windowId.slice(-8)}`;
+      commit(view);
     },
     async closeWindow(request) {
       await record("closeWindow", request);

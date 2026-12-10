@@ -17,6 +17,12 @@ export type TerminalRenderer = {
    * whose size another client controls; `null` resumes fitting.
    */
   setFixedSize?(size: TerminalRendererSize | null): void;
+  /**
+   * Marks whether this terminal is the active one. An inactive terminal shows
+   * its idle cursor even while it holds keyboard focus, e.g. a mux pane whose
+   * provider moved focus to another pane.
+   */
+  setActive?(active: boolean): void;
   onData(listener: (data: string) => void): () => void;
   onResize(listener: (size: TerminalRendererSize) => void): () => void;
 };

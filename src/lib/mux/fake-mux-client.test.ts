@@ -28,6 +28,22 @@ describe("fake mux client (LPT-020)", () => {
     expect(Object.values(attached.panes).every((pane) => pane.streamId)).toBe(true);
   });
 
+  it("renames sessions and windows, restoring defaults on empty (LPT-032)", async () => {
+    const { mux, control, view } = seeded();
+    const windowId = view.windows[1]!.windowId;
+    await mux.renameSession!({ sessionId: "s", label: "  ops  " });
+    await mux.renameWindow!({ sessionId: "s", windowId, label: " tail " });
+    let after = control.snapshot("s");
+    expect(after.label).toBe("ops");
+    expect(after.windows[1]!.label).toBe("tail");
+    await mux.renameSession!({ sessionId: "s", label: "" });
+    await mux.renameWindow!({ sessionId: "s", windowId, label: "" });
+    after = control.snapshot("s");
+    expect(after.label).toBe("work");
+    expect(after.windows[1]!.label).toBe(`Window ${windowId.slice(-8)}`);
+    expect(after.revision).toBe(5);
+  });
+
   it("applies commands and bumps the revision with an event", async () => {
     const { mux, control } = seeded();
     const events: number[] = [];

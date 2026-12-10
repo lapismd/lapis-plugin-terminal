@@ -325,6 +325,34 @@ export const WindowHeader: Story = {
     );
     // LPT-032: hovering a tab reveals its close button.
     expect(canvas.getAllByTestId("mux-window-tab-close")).toHaveLength(2);
+    // LPT-032: the session menu renames the session in place.
+    await userEvent.click(canvas.getByTestId("mux-session-menu"));
+    await userEvent.click(await body.findByTestId("mux-session-rename"));
+    const sessionName = await canvas.findByRole("textbox", { name: "Session name" });
+    await waitFor(() => expect(sessionName).toHaveFocus());
+    await userEvent.clear(sessionName);
+    await userEvent.type(sessionName, "  Ops  {Enter}");
+    await waitFor(() => expect(canvas.getByTestId("mux-session-label")).toHaveTextContent("Ops"));
+    expect(
+      control(canvasElement).calls.find((call) => call.method === "renameSession")?.request,
+    ).toMatchObject({ label: "Ops" });
+    // LPT-032: double-clicking a tab renames its window; F2 does too.
+    await userEvent.dblClick(canvas.getAllByRole("tab")[0]!);
+    const windowName = await canvas.findByRole("textbox", { name: "Window name" });
+    await waitFor(() => expect(windowName).toHaveFocus());
+    await userEvent.clear(windowName);
+    await userEvent.type(windowName, "build{Enter}");
+    await waitFor(() => expect(canvas.getAllByRole("tab")[0]).toHaveTextContent("build"));
+    canvas.getAllByRole("tab")[1]!.focus();
+    await userEvent.keyboard("{F2}");
+    const second = await canvas.findByRole("textbox", { name: "Window name" });
+    await userEvent.clear(second);
+    await userEvent.type(second, "logs{Escape}");
+    await waitFor(() => expect(canvas.queryByRole("textbox", { name: "Window name" })).toBeNull());
+    expect(canvas.getAllByRole("tab")[1]).not.toHaveTextContent("logs");
+    expect(
+      control(canvasElement).calls.filter((call) => call.method === "renameWindow"),
+    ).toHaveLength(1);
   },
 };
 

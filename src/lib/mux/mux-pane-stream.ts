@@ -28,6 +28,8 @@ export type MuxPaneStreamOptions = {
    * size, for when ownership or the imposed size changes.
    */
   onResizeControl?: (sync: () => void) => void;
+  /** Receives a setter for whether this pane is the provider's focused one. */
+  onActiveControl?: (setActive: (active: boolean) => void) => void;
 };
 
 /**
@@ -92,6 +94,7 @@ export function attachMuxPaneStream(
       };
       renderer.setFixedSize?.(options.fixedSize?.() ?? null);
       options.onResizeControl?.(sync);
+      options.onActiveControl?.((active) => renderer?.setActive?.(active));
       await options.open?.();
       if (cancelled) return;
       opened = true;

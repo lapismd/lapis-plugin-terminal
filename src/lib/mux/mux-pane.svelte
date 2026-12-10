@@ -79,6 +79,7 @@
   // Ownership changes keep the renderer; only a new stream remounts it.
   let streamKey = $derived(`${pane?.streamId ?? ""}:${readOnly}`);
   let resendSize: (() => void) | null = null;
+  let setActive = $state<((active: boolean) => void) | null>(null);
   /** The grid another client imposes; the renderer holds it (LPT-027). */
   let imposed = $derived(
     foreign && pane?.size ? { cols: pane.size.cols, rows: pane.size.rows } : null,
@@ -89,6 +90,13 @@
     void imposed?.rows;
     void pane?.ownership;
     untrack(() => resendSize?.());
+  });
+
+  // A dimmed pane keeps an idle cursor even if it still holds keyboard
+  // focus after the provider focused another pane (LPT-033).
+  $effect(() => {
+    const focusedNow = focused;
+    setActive?.(focusedNow);
   });
 
   $effect(() => {
@@ -170,6 +178,7 @@
     error = null;
     ready = false;
     resendSize = null;
+    setActive = null;
     const client = context.store.client;
     return attachMuxPaneStream(element, {
       sessions: context.sessions,
@@ -193,6 +202,9 @@
       },
       onResizeControl: (sync) => {
         resendSize = sync;
+      },
+      onActiveControl: (set) => {
+        setActive = set;
       },
     });
   }
@@ -313,6 +325,7 @@
     title={label}
     data-testid="mux-pane-action"
     data-action={label}
+    data-icon={icon}
     onclick={run}
   >
     <WorkspaceIcon name={icon} />
@@ -455,6 +468,16 @@
     background: transparent;
     color: inherit;
     cursor: pointer;
+  }
+
+  /* Lucide's x covers only the middle half of its grid, while the other
+     header glyphs span three quarters; enlarge it to the same optical size
+     and keep the stroke at the shared weight. */
+  .mux-pane-action[data-icon="x"] :global(svg) {
+    width: 1.375rem;
+    height: 1.375rem;
+    /* Stroke is in viewBox units: 2 × 16/22 keeps the 16px icons' weight. */
+    stroke-width: 1.4545;
   }
 
   .mux-pane-action:hover {
