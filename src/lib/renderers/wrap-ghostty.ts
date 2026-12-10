@@ -1,4 +1,5 @@
 import { resolveTerminalHostTheme, type TerminalHostTheme } from "./host-theme";
+import { createLoginBannerMuter } from "./login-banner";
 import type {
   TerminalRenderer,
   TerminalRendererSize,
@@ -60,6 +61,7 @@ export function wrapGhosttyRenderer(
   /** Cleared by setActive(false); the cursor then stays idle. */
   let paneActive = true;
   let refreshFocus: (() => void) | null = null;
+  const muteLoginBanner = createLoginBannerMuter();
 
   return {
     kind: "ghostty",
@@ -120,7 +122,9 @@ export function wrapGhosttyRenderer(
     write(bytes) {
       if (disposed || !opened) return;
       try {
-        writeChunked(terminal, bytes);
+        for (const part of muteLoginBanner(bytes)) {
+          writeChunked(terminal, part);
+        }
       } catch (error) {
         if (!isRangeError(error)) throw error;
       }
