@@ -6,7 +6,7 @@ settings:
 
 patchedDependencies:
   ghostty-web@0.4.0:
-    hash: 03fceb203540651e975720dcdfcd07552c5ff75a79687f0f6243fda74b96dbe5
+    hash: 3af665a068fdd692299832d2ae992e3a52e6703ee5c9a0a4c0cfe53408913005
     path: patches/ghostty-web@0.4.0.patch
 
 importers:
@@ -60,7 +60,7 @@ importers:
         version: 0.25.12
       ghostty-web:
         specifier: 0.4.0
-        version: 0.4.0(patch_hash=03fceb203540651e975720dcdfcd07552c5ff75a79687f0f6243fda74b96dbe5)
+        version: 0.4.0(patch_hash=3af665a068fdd692299832d2ae992e3a52e6703ee5c9a0a4c0cfe53408913005)
       publint:
         specifier: 0.3.12
         version: 0.3.12
@@ -6162,7 +6162,7 @@ snapshots:
       dunder-proto: 1.0.1
       es-object-atoms: 1.1.2
 
-  ghostty-web@0.4.0(patch_hash=03fceb203540651e975720dcdfcd07552c5ff75a79687f0f6243fda74b96dbe5): {}
+  ghostty-web@0.4.0(patch_hash=3af665a068fdd692299832d2ae992e3a52e6703ee5c9a0a4c0cfe53408913005): {}
 
   global-agent@4.1.7:
     dependencies:

@@ -2,7 +2,7 @@ diff --git a/lib/addons/fit.test.ts b/lib/addons/fit.test.ts
 index 2da7bd0052..89692f0852 100644
 --- a/lib/addons/fit.test.ts
 +++ b/lib/addons/fit.test.ts
-@@ -206,13 +206,13 @@
+@@ -206,13 +206,13 @@ resize: (cols: number, rows: number) => {
      addon.activate(mockTerminal as any);
      addon.fit();
  
@@ -19,7 +19,7 @@ index 2da7bd0052..89692f0852 100644
      const mockElement = document.createElement('div');
      Object.defineProperty(mockElement, 'clientWidth', { value: 720, configurable: true });
      Object.defineProperty(mockElement, 'clientHeight', { value: 384, configurable: true });
-@@ -230,7 +230,7 @@
+@@ -230,7 +230,7 @@ resize: () => {},
      addon.activate(mockTerminal as any);
      const dims = addon.proposeDimensions();
  
@@ -41,7 +41,7 @@ index ea532656d7..575643bde0 100644
  const RESIZE_DEBOUNCE_MS = 100; // Debounce time for ResizeObserver
  
  // ============================================================================
-@@ -103,6 +102,7 @@
+@@ -103,6 +102,7 @@ export class FitAddon implements ITerminalAddon {
        (dims.cols === this._lastCols && dims.rows === this._lastRows) ||
        (dims.cols === currentCols && dims.rows === currentRows)
      ) {
@@ -49,7 +49,7 @@ index ea532656d7..575643bde0 100644
        return;
      }
  
-@@ -118,6 +118,7 @@
+@@ -118,6 +118,7 @@ export class FitAddon implements ITerminalAddon {
        if (terminal.resize && typeof terminal.resize === 'function') {
          terminal.resize(dims.cols, dims.rows);
        }
@@ -57,7 +57,7 @@ index ea532656d7..575643bde0 100644
      } finally {
        // Clear flag after a short delay to allow DOM to settle
        setTimeout(() => {
-@@ -185,7 +186,7 @@
+@@ -185,7 +186,7 @@ export class FitAddon implements ITerminalAddon {
      }
  
      // Calculate available space (subtract padding since clientWidth includes padding)
@@ -66,7 +66,7 @@ index ea532656d7..575643bde0 100644
      const availableHeight = containerHeight - paddingTop - paddingBottom;
  
      // Calculate dimensions (enforce minimums)
-@@ -195,6 +196,17 @@
+@@ -195,6 +196,17 @@ export class FitAddon implements ITerminalAddon {
      return { cols, rows };
    }
  
@@ -164,10 +164,10 @@ index 5b2017d5a4..a1933dd8c6 100644
  
  /**
 diff --git a/lib/renderer.ts b/lib/renderer.ts
-index 0e682beff0..69d3eb3cf2 100644
+index 0e682beff0..54fa153036 100644
 --- a/lib/renderer.ts
 +++ b/lib/renderer.ts
-@@ -102,6 +102,8 @@
+@@ -102,6 +102,8 @@ export class CanvasRenderer {
    private devicePixelRatio: number;
    private metrics: FontMetrics;
    private palette: string[];
@@ -176,7 +176,7 @@ index 0e682beff0..69d3eb3cf2 100644
  
    // Cursor blinking state
    private cursorVisible: boolean = true;
-@@ -234,16 +236,16 @@
+@@ -234,16 +236,16 @@ constructor(canvas: HTMLCanvasElement, options: RendererOptions = {}) {
     * Resize canvas to fit terminal dimensions
     */
    public resize(cols: number, rows: number): void {
@@ -197,7 +197,7 @@ index 0e682beff0..69d3eb3cf2 100644
  
      // Scale context to match DPI (setting canvas.width/height resets the context)
      this.ctx.scale(this.devicePixelRatio, this.devicePixelRatio);
-@@ -280,6 +282,12 @@
+@@ -280,6 +282,12 @@ constructor(canvas: HTMLCanvasElement, options: RendererOptions = {}) {
      const dims = buffer.getDimensions();
      const scrollbackLength = scrollbackProvider ? scrollbackProvider.getScrollbackLength() : 0;
  
@@ -210,7 +210,7 @@ index 0e682beff0..69d3eb3cf2 100644
      // Check if buffer needs full redraw (e.g., screen change between normal/alternate)
      if (buffer.needsFullRedraw?.()) {
        forceAll = true;
-@@ -287,8 +295,14 @@
+@@ -287,8 +295,14 @@ constructor(canvas: HTMLCanvasElement, options: RendererOptions = {}) {
  
      // Resize canvas if dimensions changed
      const needsResize =
@@ -227,7 +227,7 @@ index 0e682beff0..69d3eb3cf2 100644
  
      if (needsResize) {
        this.resize(dims.cols, dims.rows);
-@@ -515,12 +529,13 @@
+@@ -515,12 +529,13 @@ constructor(canvas: HTMLCanvasElement, options: RendererOptions = {}) {
     */
    private renderLine(line: GhosttyCell[], y: number, cols: number): void {
      const lineY = y * this.metrics.height;
@@ -242,7 +242,7 @@ index 0e682beff0..69d3eb3cf2 100644
  
      // PASS 1: Draw all cell backgrounds first
      // This ensures all backgrounds are painted before any text, allowing text
-@@ -770,6 +785,7 @@
+@@ -770,6 +785,7 @@ constructor(canvas: HTMLCanvasElement, options: RendererOptions = {}) {
     */
    public setTheme(theme: ITheme): void {
      this.theme = { ...DEFAULT_THEME, ...theme };
@@ -250,7 +250,7 @@ index 0e682beff0..69d3eb3cf2 100644
  
      // Rebuild palette
      this.palette = [
-@@ -792,6 +808,14 @@
+@@ -792,6 +808,14 @@ constructor(canvas: HTMLCanvasElement, options: RendererOptions = {}) {
      ];
    }
  
@@ -265,7 +265,7 @@ index 0e682beff0..69d3eb3cf2 100644
    /**
     * Update font size
     */
-@@ -849,7 +873,7 @@
+@@ -849,7 +873,7 @@ constructor(canvas: HTMLCanvasElement, options: RendererOptions = {}) {
  
      // Scrollbar dimensions
      const scrollbarWidth = 8;
@@ -274,11 +274,99 @@ index 0e682beff0..69d3eb3cf2 100644
      const scrollbarPadding = 4;
      const scrollbarTrackHeight = canvasHeight - scrollbarPadding * 2;
  
+@@ -868,15 +892,41 @@ constructor(canvas: HTMLCanvasElement, options: RendererOptions = {}) {
+     const scrollPosition = viewportY / scrollbackLength; // 0 to 1
+     const thumbY = scrollbarPadding + (scrollbarTrackHeight - thumbHeight) * (1 - scrollPosition);
+ 
+-    // Draw scrollbar track (subtle background) with opacity
++    // Draw scrollbar track (subtle background) with opacity. Track and thumb
++    // ends are fully rounded, like native overlay scrollbars.
++    const radius = scrollbarWidth / 2;
+     ctx.fillStyle = `rgba(128, 128, 128, ${0.1 * opacity})`;
+-    ctx.fillRect(scrollbarX, scrollbarPadding, scrollbarWidth, scrollbarTrackHeight);
++    this.fillRoundedRect(
++      scrollbarX,
++      scrollbarPadding,
++      scrollbarWidth,
++      scrollbarTrackHeight,
++      radius
++    );
+ 
+     // Draw scrollbar thumb with opacity
+     const isScrolled = viewportY > 0;
+     const baseOpacity = isScrolled ? 0.5 : 0.3;
+     ctx.fillStyle = `rgba(128, 128, 128, ${baseOpacity * opacity})`;
+-    ctx.fillRect(scrollbarX, thumbY, scrollbarWidth, thumbHeight);
++    this.fillRoundedRect(scrollbarX, thumbY, scrollbarWidth, thumbHeight, radius);
++  }
++
++  /** Fill a rectangle with rounded corners, or a plain one without roundRect. */
++  private fillRoundedRect(
++    x: number,
++    y: number,
++    width: number,
++    height: number,
++    radius: number
++  ): void {
++    const ctx = this.ctx;
++    if (typeof ctx.roundRect !== 'function') {
++      ctx.fillRect(x, y, width, height);
++      return;
++    }
++    ctx.beginPath();
++    ctx.roundRect(x, y, width, height, Math.min(radius, width / 2, height / 2));
++    ctx.fill();
+   }
+   public getMetrics(): FontMetrics {
+     return { ...this.metrics };
+diff --git a/lib/scrollbar-shape.test.ts b/lib/scrollbar-shape.test.ts
+new file mode 100644
+index 0000000000..0ac0eb7c90
+--- /dev/null
++++ b/lib/scrollbar-shape.test.ts
+@@ -0,0 +1,37 @@ fillRect: (...args: [number, number, number, number]) => void plain.push(args),
++import { expect, test } from 'bun:test';
++import { createIsolatedTerminal } from './test-helpers';
++
++test('scrollbar track and thumb are drawn with fully rounded ends', async () => {
++  const terminal = await createIsolatedTerminal();
++  const element = document.createElement('div');
++  document.body.append(element);
++  try {
++    terminal.open(element);
++    const renderer = terminal.renderer as unknown as {
++      ctx: CanvasRenderingContext2D;
++      renderScrollbar(viewportY: number, scrollback: number, rows: number, opacity?: number): void;
++    };
++    const rounded: Array<[number, number, number, number, number]> = [];
++    const plain: Array<[number, number, number, number]> = [];
++    renderer.ctx = {
++      fillStyle: '',
++      fillRect: (...args: [number, number, number, number]) => void plain.push(args),
++      beginPath: () => {},
++      roundRect: (x: number, y: number, w: number, h: number, r: number) =>
++        void rounded.push([x, y, w, h, r]),
++      fill: () => {},
++    } as unknown as CanvasRenderingContext2D;
++    renderer.renderScrollbar(10, 100, 24, 1);
++    // Track, then thumb; both 8px wide with a 4px radius.
++    expect(rounded).toHaveLength(2);
++    for (const [, , width, , radius] of rounded) {
++      expect(width).toBe(8);
++      expect(radius).toBe(4);
++    }
++    // Only the background clear stays a plain rectangle.
++    expect(plain).toHaveLength(1);
++  } finally {
++    terminal.dispose();
++    element.remove();
++  }
++});
 diff --git a/lib/terminal.ts b/lib/terminal.ts
 index 3c2fc2f07d..15843495aa 100644
 --- a/lib/terminal.ts
 +++ b/lib/terminal.ts
-@@ -242,13 +242,6 @@
+@@ -242,13 +242,6 @@ set: (target: any, prop: string, value: any) => {
      // Resize canvas to match new font metrics
      this.renderer.resize(this.cols, this.rows);
  
@@ -292,7 +380,7 @@ index 3c2fc2f07d..15843495aa 100644
      // Force full re-render with new font
      this.renderer.render(this.wasmTerm, true, this.viewportY, this);
    }
-@@ -654,13 +647,6 @@
+@@ -654,13 +647,6 @@ set: (target: any, prop: string, value: any) => {
      // Resize renderer
      this.renderer!.resize(cols, rows);
  
@@ -306,7 +394,7 @@ index 3c2fc2f07d..15843495aa 100644
      // Fire resize event
      this.resizeEmitter.fire({ cols, rows });
  
-@@ -669,6 +655,16 @@
+@@ -669,6 +655,16 @@ set: (target: any, prop: string, value: any) => {
    }
  
    /**
@@ -323,7 +411,7 @@ index 3c2fc2f07d..15843495aa 100644
     * Clear terminal screen
     */
    clear(): void {
-@@ -1550,7 +1546,7 @@
+@@ -1550,7 +1546,7 @@ customKeyEventHandler: (event: KeyboardEvent) => boolean
      const canvasWidth = rect.width;
      const canvasHeight = rect.height;
      const scrollbarWidth = 8;

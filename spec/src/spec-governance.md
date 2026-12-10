@@ -36,7 +36,9 @@ The maintained Ghostty patch is an explicit user-authorized exception to the
 workspace dependency-patch restriction. It backports the owning upstream source
 fix to the exact registry version, records source/artifact hashes, and is bundled
 into the public Terminal package. Local archive overrides are not required for
-Ghostty acceptance. CI and tagged release qualification verify both normal source and packaged runtime lanes.
+Ghostty acceptance. CI and tagged release qualification verify both normal source and packaged runtime lanes. Beyond the backport it rounds the overlay scrollbar track and thumb (LPT-015);
+a JavaScript-only patch change reuses the pinned, hash-verified WASM after the
+unchanged backport reproduces the pinned JavaScript and type hashes.
 
 The 0.1.1 release uses the existing immutable v-tag workflow after source and
 packaged-runtime qualification, retaining the pnpm patch and its checksums.
