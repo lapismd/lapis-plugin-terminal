@@ -2,7 +2,7 @@ import type { TerminalRenderer } from "../renderers/terminal-renderer";
 import type { TerminalSessionClient } from "../terminal-session-fake";
 import type { TerminalMuxPlacement, TerminalPluginSettings } from "../terminal-settings";
 import { planLeafSync } from "./mux-layout";
-import type { MuxRenderContext } from "./mux-render-context";
+import type { MuxConfirmRequest, MuxRenderContext } from "./mux-render-context";
 import { MuxSessionStore, type MuxSessionChange } from "./mux-session-store.svelte";
 import type { MuxSessionView, TerminalMuxClient } from "./mux-types";
 import type { TerminalMuxViewState } from "./mux-view-type";
@@ -22,6 +22,8 @@ export type MuxWorkspaceHost = {
   /** Open a new leaf at `placement` with `terminal-mux` state. */
   openLeaf(state: TerminalMuxViewState, placement: TerminalMuxPlacement): Promise<void>;
   commitLayout(operation: string): void;
+  /** Destructive-action confirmation for pane and window close controls. */
+  confirm?(request: MuxConfirmRequest): Promise<boolean>;
   /** Defer the last-leaf detach check so a leaf move does not detach. */
   defer?(run: () => void): void;
 };
@@ -75,6 +77,7 @@ export class MuxWorkspace {
       sessions: this.host.sessions(),
       createRenderer: () => this.host.createRenderer(),
       claimMode: () => this.host.settings().rexClaimMode,
+      confirm: this.host.confirm ? (request) => this.host.confirm!(request) : undefined,
     };
   }
 

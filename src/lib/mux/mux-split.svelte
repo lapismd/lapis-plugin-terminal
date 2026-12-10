@@ -142,35 +142,32 @@
     overflow: hidden;
   }
 
-  /* The divider is the gap between pane cards; it shows a line only while
-     hovered, focused or dragged. */
+  /* A hairline between flush panes, with a wider invisible grab area. */
   .mux-split-divider {
     position: relative;
-    flex: 0 0 var(--mux-pane-gap, 7px);
+    z-index: 1;
+    flex: 0 0 1px;
+    background: var(--ui-workspace-border, var(--border, currentColor));
     touch-action: none;
+    transition: background-color 120ms ease;
   }
 
-  .mux-split-divider::after {
+  .mux-split-divider::before {
     content: "";
     position: absolute;
-    border-radius: 999px;
-    background: var(--ui-workspace-border-strong, var(--ui-workspace-border, currentColor));
-    opacity: 0;
-    transition: opacity 120ms ease;
   }
 
-  .mux-split--row > .mux-split-divider::after {
-    inset: 25% calc(50% - 1px);
+  .mux-split--row > .mux-split-divider::before {
+    inset: 0 -3px;
   }
 
-  .mux-split--column > .mux-split-divider::after {
-    inset: calc(50% - 1px) 25%;
+  .mux-split--column > .mux-split-divider::before {
+    inset: -3px 0;
   }
 
-  .mux-split-divider:hover::after,
-  .mux-split-divider:focus-visible::after,
-  .mux-split--dragging > .mux-split-divider::after {
-    opacity: 1;
+  .mux-split-divider:hover,
+  .mux-split--dragging > .mux-split-divider {
+    background: var(--ui-workspace-focus-ring, var(--ring, currentColor));
   }
 
   .mux-split--row > .mux-split-divider {
@@ -183,8 +180,7 @@
 
   .mux-split-divider:focus-visible {
     outline: 2px solid var(--ui-workspace-focus-ring, var(--ring, currentColor));
-    outline-offset: -1px;
-    border-radius: 4px;
+    outline-offset: 0;
   }
 
   .mux-split--dragging {

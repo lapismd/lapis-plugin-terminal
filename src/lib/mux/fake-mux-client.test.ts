@@ -89,7 +89,7 @@ describe("fake mux client (LPT-020)", () => {
   it("floats a pane into a new layer and moves that layer (LPT-031)", async () => {
     const { mux, control } = seeded();
     const right = control.paneIdByLabel("s", "right");
-    await mux.floatPane!({ sessionId: "s", paneId: right });
+    await mux.floatPane!({ sessionId: "s", paneId: right, floating: true });
     let window = control.snapshot("s").windows[0]!;
     expect(window.layers).toHaveLength(2);
     expect(paneIds(window.layers[0]!.root)).toEqual([control.paneIdByLabel("s", "left")]);
@@ -102,12 +102,20 @@ describe("fake mux client (LPT-020)", () => {
     await mux.moveLayer!({ sessionId: "s", layerId: layer.layerId, bounds });
     window = control.snapshot("s").windows[0]!;
     expect(window.layers[1]!.bounds).toEqual(bounds);
+
+    // Docking returns the pane beside the focused tiled pane.
+    await mux.focusPane({ sessionId: "s", paneId: control.paneIdByLabel("s", "left") });
+    await mux.floatPane!({ sessionId: "s", paneId: right, floating: false });
+    window = control.snapshot("s").windows[0]!;
+    expect(window.layers).toHaveLength(1);
+    expect(paneIds(window.layers[0]!.root)).toEqual([control.paneIdByLabel("s", "left"), right]);
+    expect(window.focusedPaneId).toBe(right);
   });
 
   it("refuses to float the last tiled pane or move a tiled layer", async () => {
     const { mux, control } = seeded();
     const tail = control.paneIdByLabel("s", "tail");
-    await expect(mux.floatPane!({ sessionId: "s", paneId: tail })).rejects.toThrow(/last pane/);
+    await expect(mux.floatPane!({ sessionId: "s", paneId: tail, floating: true })).rejects.toThrow(/last pane/);
     const base = control.snapshot("s").windows[0]!.layers[0]!;
     await expect(
       mux.moveLayer!({ sessionId: "s", layerId: base.layerId, bounds: base.bounds ?? { x: 0, y: 0, width: 1, height: 1 } }),

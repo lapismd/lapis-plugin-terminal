@@ -27,20 +27,30 @@
   });
   const windowId = fake.control.snapshot(MUX_STORY_SESSION).windows[0]!.windowId;
   if (selected === "unavailable") fake.control.setAvailable(false);
+  const confirms: string[] = [];
   const store = new MuxSessionStore(fake.mux);
   const context: MuxRenderContext = {
     store,
     sessions: fake.client,
     createRenderer: createGhosttyRenderer,
     claimMode: () => "manual",
+    // Stories accept every close; the play function checks what was asked.
+    confirm: async (request) => {
+      confirms.push(request.confirmLabel);
+      return true;
+    },
   };
   if (selected !== "unavailable") void store.ensureAttached(MUX_STORY_SESSION);
   onDestroy(() => store.dispose());
 
-  function expose(element: HTMLElement & { __muxControl?: FakeMuxControl }) {
+  function expose(
+    element: HTMLElement & { __muxControl?: FakeMuxControl; __muxConfirms?: string[] },
+  ) {
     element.__muxControl = fake.control;
+    element.__muxConfirms = confirms;
     return () => {
       delete element.__muxControl;
+      delete element.__muxConfirms;
     };
   }
 </script>

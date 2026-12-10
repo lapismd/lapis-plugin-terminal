@@ -422,7 +422,36 @@ export function createFakeMuxTerminalClient(
       const window = findWindowOfPane(view, request.paneId);
       if (!window) throw new Error(`Pane ${request.paneId} is unavailable`);
       const source = window.layers.find((layer) => containsPane(layer.root, request.paneId))!;
+      if (source.floating === request.floating) return;
       const remaining = removePane(source.root, request.paneId);
+      if (!request.floating) {
+        // Dock beside the focused tiled pane, or the first tiled pane.
+        const base = window.layers.find((layer) => !layer.floating)!;
+        const anchor =
+          window.focusedPaneId && containsPane(base.root, window.focusedPaneId)
+            ? window.focusedPaneId
+            : paneIds(base.root)[0]!;
+        window.layers = window.layers.flatMap((layer) => {
+          if (layer === base) {
+            return [{
+              ...layer,
+              root: insertSplit(layer.root, {
+                anchorPaneId: anchor,
+                newPaneId: request.paneId,
+                splitId: nextId("split"),
+                direction: "row",
+                side: "after",
+              }),
+            }];
+          }
+          if (layer !== source) return [layer];
+          return remaining ? [{ ...layer, root: remaining }] : [];
+        });
+        window.focusedPaneId = request.paneId;
+        window.zoomedPaneId = null;
+        commit(view);
+        return;
+      }
       if (!remaining && !source.floating) {
         throw new Error("The last pane in a window cannot float");
       }

@@ -199,20 +199,21 @@
     box-sizing: border-box;
     height: 100%;
     min-height: 0;
-    --mux-pane-gap: 7px;
-    --mux-pane-radius: 10px;
+    --mux-window-gap: 7px;
+    --mux-window-radius: 12px;
+    --mux-window-border: color-mix(in srgb, var(--ui-workspace-border, currentColor) 80%, transparent);
     color: var(--ui-workspace-view-foreground);
     background: var(--ui-workspace-view-background);
   }
 
-  /* Rex-style chrome: pane cards sit on the muted window surface. */
+  /* Rex-style chrome: the window is one rounded card on the muted surface. */
   .mux-window-body {
     position: relative;
     display: flex;
     flex: 1;
     min-width: 0;
     min-height: 0;
-    padding: var(--mux-pane-gap, 7px);
+    padding: var(--mux-window-gap);
     background: var(--ui-workspace-muted, var(--muted, transparent));
   }
 
@@ -222,14 +223,22 @@
     flex: 1;
     min-width: 0;
     min-height: 0;
+    overflow: hidden;
+    border: 1px solid var(--mux-window-border);
+    border-radius: var(--mux-window-radius);
+    background: var(--ui-workspace-view-background);
   }
 
   .mux-window-floating {
     position: absolute;
     display: flex;
     box-sizing: border-box;
-    border-radius: var(--mux-pane-radius);
-    box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+    overflow: hidden;
+    border: 1px solid var(--mux-window-border);
+    border-radius: var(--mux-window-radius);
+    box-shadow:
+      0 18px 40px rgb(0 0 0 / 0.16),
+      0 4px 10px rgb(0 0 0 / 0.08);
     background: var(--ui-workspace-view-background);
   }
 
@@ -238,7 +247,7 @@
     flex-wrap: wrap;
     gap: 0.25rem;
     margin: 0;
-    padding: 0 var(--mux-pane-gap) var(--mux-pane-gap);
+    padding: 0 var(--mux-window-gap) var(--mux-window-gap);
     list-style: none;
     background: var(--ui-workspace-muted, var(--muted, transparent));
   }

@@ -160,11 +160,18 @@ export type TerminalMuxClient = {
    */
   openStream?(request: { sessionId: string; paneId: string }): Promise<void>;
   /**
-   * Optional. Move a pane out of its layout into a new floating layer at
-   * `bounds` (window fractions; provider default when omitted). Providers
-   * without floating support omit it and the UI hides the control.
+   * Optional. With `floating: true`, move a pane out of its layout into a new
+   * floating layer at `bounds` (window fractions; provider default when
+   * omitted). With `floating: false`, dock a floating pane back into the
+   * tiled layer. Providers without floating support omit it and the UI
+   * hides the control.
    */
-  floatPane?(request: { sessionId: string; paneId: string; bounds?: MuxRect }): Promise<void>;
+  floatPane?(request: {
+    sessionId: string;
+    paneId: string;
+    floating: boolean;
+    bounds?: MuxRect;
+  }): Promise<void>;
   /** Optional. Move or resize a floating layer to `bounds` (window fractions). */
   moveLayer?(request: { sessionId: string; layerId: string; bounds: MuxRect }): Promise<void>;
 };

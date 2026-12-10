@@ -1,6 +1,7 @@
 import { TerminalActivation } from "./terminal-activation";
 import {
   Plugin,
+  promptConfirm,
   type App,
   type PluginManifest,
   WorkspaceLeaf,
@@ -58,6 +59,8 @@ export class TerminalPlugin extends Plugin {
     },
     commitLayout: (operation) =>
       this.app.workspace.requestSaveLayout({ source: "api", operation }),
+    confirm: ({ document, ...options }) =>
+      promptConfirm(document, { ...options, confirmVariant: "destructive" }),
   });
 
   constructor(

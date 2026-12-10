@@ -1,5 +1,6 @@
 <script lang="ts">
   import { WorkspaceIcon } from "@lapismd/design-core/workspace/icon";
+  import { findWindowOfPane, windowPaneIds } from "./mux-layout";
   import { untrack } from "svelte";
   import { attachMuxPaneStream } from "./mux-pane-stream";
   import type { MuxRenderContext } from "./mux-render-context";
@@ -28,7 +29,16 @@
   } = $props();
 
   let title = $derived(pane?.label || "Terminal pane");
-  let canFloat = $derived(!floating && !zoomed && Boolean(context.store.client.floatPane));
+  let canFloat = $derived(Boolean(context.store.client.floatPane));
+  function paneWindow() {
+    const view = context.store.view(sessionId);
+    return view ? findWindowOfPane(view, paneId) : null;
+  }
+  let lastPane = $derived.by(() => {
+    const window = paneWindow();
+    return window ? windowPaneIds(window).length <= 1 : false;
+  });
+  let root = $state<HTMLElement | null>(null);
 
   let error = $state<string | null>(null);
   // Renderer mounting moves focus programmatically; only later focus counts.
@@ -77,8 +87,29 @@
     act((client) => client.split({ sessionId, anchorPaneId: paneId, direction, side: "after" }));
   }
 
-  function float() {
-    act((client) => client.floatPane!({ sessionId, paneId }));
+  function toggleFloat() {
+    act((client) => client.floatPane!({ sessionId, paneId, floating: !floating }));
+  }
+
+  async function close() {
+    const label = lastPane ? "Close window" : "Close pane";
+    const confirmed = context.confirm
+      ? await context.confirm({
+          document: root?.ownerDocument ?? document,
+          title: `${label}?`,
+          description: lastPane
+            ? `${title} is the last pane, so its window and process end.`
+            : `The process in ${title} ends.`,
+          confirmLabel: label,
+        })
+      : true;
+    if (!confirmed) return;
+    const window = paneWindow();
+    act((client) =>
+      lastPane && window
+        ? client.closeWindow({ sessionId, windowId: window.windowId })
+        : client.closePane({ sessionId, paneId }),
+    );
   }
 
   function toggleZoom() {
@@ -131,6 +162,7 @@
 </script>
 
 <div
+  bind:this={root}
   class={["mux-pane", { "mux-pane--focused": focused, "mux-pane--foreign": foreign }]}
   role="group"
   aria-label={pane?.label ?? "Terminal pane"}
@@ -146,22 +178,24 @@
     data-testid="mux-pane-header"
     data-mux-drag-handle={floating && context.store.client.moveLayer ? "" : undefined}
   >
-    <WorkspaceIcon name="square-terminal" />
+    <WorkspaceIcon name="terminal" />
     <span class="mux-pane-title" data-testid="mux-pane-title">{title}</span>
     {#if !readOnly}
       <div class="mux-pane-actions" role="toolbar" aria-label={`${title} actions`}>
-        {@render action("Split right", "columns-2", () => split("row"))}
-        {@render action("Split down", "rows-2", () => split("column"))}
-        {#if canFloat}
-          {@render action("Float pane", "picture-in-picture-2", float)}
+        {#if !zoomed}
+          {@render action("Split right", "columns-2", () => split("row"))}
+          {@render action("Split down", "rows-2", () => split("column"))}
+          {#if canFloat}
+            {@render action(floating ? "Dock pane" : "Float pane", "copy", toggleFloat, floating)}
+          {/if}
         {/if}
-        {#if !floating}
-          {@render action(
-            zoomed ? "Restore pane" : "Zoom pane",
-            zoomed ? "minimize-2" : "maximize-2",
-            toggleZoom,
-          )}
-        {/if}
+        {@render action(
+          zoomed ? "Restore pane" : "Zoom pane",
+          zoomed ? "minimize-2" : "maximize-2",
+          toggleZoom,
+          zoomed,
+        )}
+        {@render action(lastPane ? "Close window" : "Close pane", "x", () => void close())}
       </div>
     {/if}
   </header>
@@ -200,11 +234,12 @@
   {/if}
 </div>
 
-{#snippet action(label: string, icon: string, run: () => void)}
+{#snippet action(label: string, icon: string, run: () => void, pressed?: boolean)}
   <button
     type="button"
-    class="mux-pane-action"
+    class={["mux-pane-action", { "mux-pane-action--pressed": pressed }]}
     aria-label={label}
+    aria-pressed={pressed}
     title={label}
     data-testid="mux-pane-action"
     data-action={label}
@@ -224,28 +259,14 @@
     min-height: 0;
     box-sizing: border-box;
     overflow: hidden;
-    border-radius: var(--mux-pane-radius, 10px);
-    background: color-mix(in srgb, var(--ui-workspace-view-background) 60%, transparent);
+    background: var(--ui-workspace-view-background);
     color: var(--ui-workspace-view-foreground);
   }
 
-  /* Hairline drawn above the renderer canvas so it follows the radius. */
-  .mux-pane::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    box-shadow: inset 0 0 0 1px
-      color-mix(in srgb, var(--ui-workspace-border, var(--border, currentColor)) 55%, transparent);
-  }
-
-  .mux-pane--focused {
-    background: var(--ui-workspace-view-background);
-  }
-
-  .mux-pane--focused::after {
-    box-shadow: inset 0 0 0 1px var(--ui-workspace-border-strong, var(--ui-workspace-border, currentColor));
+  /* Like Rex, inactive panes recede until focused. */
+  .mux-pane:not(.mux-pane--focused) .mux-pane-frame,
+  .mux-pane:not(.mux-pane--focused) .mux-pane-placeholder {
+    opacity: 0.72;
   }
 
   .mux-pane-header {
@@ -254,12 +275,12 @@
     align-items: center;
     gap: 0.375rem;
     min-width: 0;
-    height: 1.75rem;
-    padding: 0 0.25rem 0 0.625rem;
-    font-size: 0.75rem;
+    height: 2.25rem;
+    padding: 0 0.375rem 0 0.875rem;
+    font-size: 0.8125rem;
     color: var(--ui-workspace-muted-foreground, currentColor);
     user-select: none;
-    --ui-workspace-icon-size: 0.875rem;
+    --ui-workspace-icon-size: 1rem;
   }
 
   .mux-pane--focused .mux-pane-header {
@@ -288,6 +309,7 @@
     transition: opacity 120ms ease;
   }
 
+  .mux-pane-actions:has(.mux-pane-action--pressed),
   .mux-pane--focused .mux-pane-actions,
   .mux-pane-header:hover .mux-pane-actions,
   .mux-pane-actions:focus-within {
@@ -298,11 +320,11 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 1.375rem;
-    height: 1.375rem;
+    width: 1.75rem;
+    height: 1.75rem;
     padding: 0;
     border: 0;
-    border-radius: 0.375rem;
+    border-radius: 999px;
     background: transparent;
     color: inherit;
     cursor: pointer;
@@ -311,6 +333,13 @@
   .mux-pane-action:hover {
     background: var(--ui-workspace-panel-action-hover-background, var(--ui-workspace-muted, transparent));
     color: var(--ui-workspace-panel-action-hover-foreground, inherit);
+  }
+
+  /* Active zoom or float state: accented, like the Rex app. */
+  .mux-pane-action--pressed,
+  .mux-pane-action--pressed:hover {
+    background: color-mix(in srgb, var(--ui-workspace-accent, var(--primary, #2563eb)) 12%, transparent);
+    color: var(--ui-workspace-accent, var(--primary, #2563eb));
   }
 
   .mux-pane-action:focus-visible {
@@ -325,7 +354,7 @@
     min-height: 0;
     align-items: flex-start;
     justify-content: flex-start;
-    padding: 0 0.5rem 0.375rem;
+    padding: 0 0.875rem 0.5rem;
   }
 
   .mux-pane--foreign .mux-pane-frame {

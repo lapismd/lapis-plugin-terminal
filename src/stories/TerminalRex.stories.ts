@@ -141,21 +141,40 @@ export const PaneControls: Story = {
     await panes(canvasElement, 3, 3);
     expect(control(canvasElement).calls.some((call) => call.method === "split")).toBe(true);
 
-    const shell = canvas.getByRole("group", { name: "shell" });
-    await userEvent.click(within(shell).getByRole("button", { name: "Float pane" }));
+    await userEvent.click(
+      within(canvas.getByRole("group", { name: "shell" })).getByRole("button", { name: "Float pane" }),
+    );
     await waitFor(() => {
       const layer = canvas.getByTestId("mux-floating-layer");
       expect(within(layer).getByRole("group", { name: "shell" })).toBeTruthy();
     });
+    // A floating pane offers an accented, pressed dock toggle.
     const floated = canvas.getByRole("group", { name: "shell" });
-    expect(within(floated).queryByRole("button", { name: "Float pane" })).toBeNull();
+    const dock = within(floated).getByRole("button", { name: "Dock pane" });
+    expect(dock).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(dock);
+    await waitFor(() => expect(canvas.queryByTestId("mux-floating-layer")).toBeNull());
+    await panes(canvasElement, 3, 3);
 
-    // The split re-rendered the tree, so look the editor pane up again.
+    // The layout re-rendered, so look the editor pane up again.
     const editorAgain = canvas.getByRole("group", { name: "editor" });
     await userEvent.click(within(editorAgain).getByRole("button", { name: "Zoom pane" }));
     await waitFor(() => expect(canvas.getByTestId("mux-window-zoom")).toBeTruthy());
-    await userEvent.click(canvas.getByRole("button", { name: "Restore pane" }));
+    const restore = canvas.getByRole("button", { name: "Restore pane" });
+    expect(restore).toHaveAttribute("aria-pressed", "true");
+    expect(canvas.queryByRole("button", { name: "Split right" })).toBeNull();
+    await userEvent.click(restore);
     await waitFor(() => expect(canvas.queryByTestId("mux-window-zoom")).toBeNull());
+
+    // Closing a pane asks first, then sends closePane.
+    const shell = canvas.getByRole("group", { name: "shell" });
+    await userEvent.click(within(shell).getByRole("button", { name: "Close pane" }));
+    await panes(canvasElement, 2, 2);
+    const root = canvasElement.querySelector<HTMLElement & { __muxConfirms?: string[] }>(
+      '[data-testid="mux-story"]',
+    );
+    expect(root?.__muxConfirms).toEqual(["Close pane"]);
+    expect(control(canvasElement).calls.some((call) => call.method === "closePane")).toBe(true);
   },
 };
 
