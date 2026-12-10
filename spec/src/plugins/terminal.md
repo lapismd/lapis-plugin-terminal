@@ -130,3 +130,8 @@ Release 0.4.0 adds optional `renameSession` and `renameWindow` to the mux
 client contract with inline session and tab renaming (LPT-032), keeps dimmed
 mux panes on the idle cursor (LPT-033), and restyles the window tab strip.
 npm, runtime and manifest versions must match.
+
+Release 0.5.0 insets the Terminal panel's first row (LPT-033), draws a login
+shell's leading `Last login:` line faint (LPT-034), and renders terminal text
+with grayscale font smoothing and regular-weight Rex pane titles (LPT-035).
+npm, runtime and manifest versions must match.

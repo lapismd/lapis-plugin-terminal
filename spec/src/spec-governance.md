@@ -88,3 +88,6 @@ them keep working and simply hide session and tab renaming.
 The 0.4.0 release uses the same immutable v-tag workflow after source and
 packaged-runtime qualification. It is the first published release after 0.2.0,
 so it also carries the unpublished 0.3.0 changes.
+
+The 0.5.0 release uses the same immutable v-tag workflow after source and
+packaged-runtime qualification.
