@@ -38,6 +38,13 @@ export const RexSession: Story = {
     const visible = () =>
       canvas.getAllByTestId("mux-pane").filter((pane) => pane.getClientRects().length > 0);
     await waitFor(() => expect(visible()).toHaveLength(3), { timeout: 15_000 });
+    // LPT-035: pane surfaces draw with grayscale smoothing; titles are regular weight.
+    const [pane] = visible();
+    const paneSurface = within(pane!).getByTestId("mux-pane-surface");
+    expect(getComputedStyle(paneSurface).getPropertyValue("-webkit-font-smoothing")).toBe("antialiased");
+    const title = pane!.querySelector<HTMLElement>(".mux-pane-title");
+    expect(title).not.toBeNull();
+    expect(getComputedStyle(title!).fontWeight).toBe("400");
     // The leaf tab carries the session and window names (LPT-032).
     await waitFor(() => expect(canvas.getAllByText("Onboarding · zsh ~").length).toBeGreaterThan(0));
     // Rex windows open in the main area; the bottom panel stays closed.
@@ -66,5 +73,7 @@ export const TerminalPanel: Story = {
     const toolbar = newTerminal.closest<HTMLElement>(".terminal-toolbar")!;
     expect(getComputedStyle(toolbar).position).toBe("absolute");
     expect(toolbar.getBoundingClientRect().bottom).toBeGreaterThan(surface.getBoundingClientRect().top);
+    // LPT-035: canvas glyphs draw with grayscale smoothing.
+    expect(getComputedStyle(surface).getPropertyValue("-webkit-font-smoothing")).toBe("antialiased");
   },
 };

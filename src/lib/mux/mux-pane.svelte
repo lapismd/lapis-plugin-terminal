@@ -435,7 +435,7 @@
   .mux-pane-title {
     min-width: 0;
     overflow: hidden;
-    font-weight: 500;
+    font-weight: 400;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
@@ -515,6 +515,9 @@
 
   .mux-pane-surface {
     position: relative;
+    /* Grayscale smoothing keeps canvas glyphs at native stroke weight. */
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     width: 100%;
     height: 100%;
     min-width: 0;
