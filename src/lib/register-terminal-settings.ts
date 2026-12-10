@@ -95,11 +95,17 @@ export function registerTerminalSettings(plugin: TerminalPlugin & Plugin): void 
       ],
     }),
   );
-  controller.settings.update(TERMINAL_SHELL_SETTING_ID, settings.shell);
-  controller.settings.update(TERMINAL_CWD_SETTING_ID, settings.cwd);
-  controller.settings.update(TERMINAL_REX_PLACEMENT_SETTING_ID, settings.rexPlacement);
-  controller.settings.update(TERMINAL_REX_FOLLOW_SETTING_ID, settings.rexFollowActiveWindow);
-  controller.settings.update(TERMINAL_REX_CLAIM_SETTING_ID, settings.rexClaimMode);
+  // Every update persists the host's settings file, so startup writes only
+  // values that differ from what the host already holds (LPT-030).
+  const current = controller.settings.getSnapshot().values;
+  const sync = (id: string, value: unknown) => {
+    if (!Object.is(current[id], value)) controller.settings.update(id, value);
+  };
+  sync(TERMINAL_SHELL_SETTING_ID, settings.shell);
+  sync(TERMINAL_CWD_SETTING_ID, settings.cwd);
+  sync(TERMINAL_REX_PLACEMENT_SETTING_ID, settings.rexPlacement);
+  sync(TERMINAL_REX_FOLLOW_SETTING_ID, settings.rexFollowActiveWindow);
+  sync(TERMINAL_REX_CLAIM_SETTING_ID, settings.rexClaimMode);
 
   const changeRef = controller.settings.on("change", (event) => {
     if (typeof event.id !== "string" || !SETTING_IDS.has(event.id)) return;
