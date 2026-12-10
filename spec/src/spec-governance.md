@@ -84,3 +84,7 @@ packaged-runtime qualification, with its changesets consumed into CHANGELOG.md.
 
 The optional mux rename methods are a minor contract change: hosts that omit
 them keep working and simply hide session and tab renaming.
+
+The 0.4.0 release uses the same immutable v-tag workflow after source and
+packaged-runtime qualification. It is the first published release after 0.2.0,
+so it also carries the unpublished 0.3.0 changes.

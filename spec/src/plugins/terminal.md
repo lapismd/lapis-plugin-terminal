@@ -123,3 +123,8 @@ Release 0.3.0 adds the Rex window header and searchable session picker, card
 panes, idle cursors and main-area Rex placement by default (LPT-030 to LPT-033),
 rounds the overlay scrollbar (LPT-015), and stops startup settings writes the
 host already holds. npm, runtime and manifest versions must match.
+
+Release 0.4.0 adds optional `renameSession` and `renameWindow` to the mux
+client contract with inline session and tab renaming (LPT-032), keeps dimmed
+mux panes on the idle cursor (LPT-033), and restyles the window tab strip.
+npm, runtime and manifest versions must match.
