@@ -89,7 +89,7 @@ describe("fake mux client (LPT-020)", () => {
   it("floats a pane into a new layer and moves that layer (LPT-031)", async () => {
     const { mux, control } = seeded();
     const right = control.paneIdByLabel("s", "right");
-    await mux.floatPane!({ sessionId: "s", paneId: right, floating: true });
+    await mux.floatPane({ sessionId: "s", paneId: right, floating: true });
     let window = control.snapshot("s").windows[0]!;
     expect(window.layers).toHaveLength(2);
     expect(paneIds(window.layers[0]!.root)).toEqual([control.paneIdByLabel("s", "left")]);
@@ -99,13 +99,13 @@ describe("fake mux client (LPT-020)", () => {
     expect(window.focusedPaneId).toBe(right);
 
     const bounds = { x: 0.1, y: 0.2, width: 0.3, height: 0.4 };
-    await mux.moveLayer!({ sessionId: "s", layerId: layer.layerId, bounds });
+    await mux.moveLayer({ sessionId: "s", layerId: layer.layerId, bounds });
     window = control.snapshot("s").windows[0]!;
     expect(window.layers[1]!.bounds).toEqual(bounds);
 
     // Docking returns the pane beside the focused tiled pane.
     await mux.focusPane({ sessionId: "s", paneId: control.paneIdByLabel("s", "left") });
-    await mux.floatPane!({ sessionId: "s", paneId: right, floating: false });
+    await mux.floatPane({ sessionId: "s", paneId: right, floating: false });
     window = control.snapshot("s").windows[0]!;
     expect(window.layers).toHaveLength(1);
     expect(paneIds(window.layers[0]!.root)).toEqual([control.paneIdByLabel("s", "left"), right]);
@@ -115,10 +115,10 @@ describe("fake mux client (LPT-020)", () => {
   it("refuses to float the last tiled pane or move a tiled layer", async () => {
     const { mux, control } = seeded();
     const tail = control.paneIdByLabel("s", "tail");
-    await expect(mux.floatPane!({ sessionId: "s", paneId: tail, floating: true })).rejects.toThrow(/last pane/);
+    await expect(mux.floatPane({ sessionId: "s", paneId: tail, floating: true })).rejects.toThrow(/last pane/);
     const base = control.snapshot("s").windows[0]!.layers[0]!;
     await expect(
-      mux.moveLayer!({ sessionId: "s", layerId: base.layerId, bounds: base.bounds ?? { x: 0, y: 0, width: 1, height: 1 } }),
+      mux.moveLayer({ sessionId: "s", layerId: base.layerId, bounds: base.bounds ?? { x: 0, y: 0, width: 1, height: 1 } }),
     ).rejects.toThrow(/unavailable/);
   });
 
@@ -136,13 +136,13 @@ describe("fake mux client (LPT-020)", () => {
     const { mux, control } = seeded();
     const right = control.paneIdByLabel("s", "right");
     const left = control.paneIdByLabel("s", "left");
-    await mux.floatPane!({ sessionId: "s", paneId: right, floating: true });
+    await mux.floatPane({ sessionId: "s", paneId: right, floating: true });
     const layerId = control.snapshot("s").windows[0]!.layers[1]!.layerId;
-    await mux.minimizeLayer!({ sessionId: "s", layerId, minimized: true });
+    await mux.minimizeLayer({ sessionId: "s", layerId, minimized: true });
     let window = control.snapshot("s").windows[0]!;
     expect(window.layers[1]!.minimized).toBe(true);
     expect(window.focusedPaneId).toBe(left);
-    await mux.minimizeLayer!({ sessionId: "s", layerId, minimized: false });
+    await mux.minimizeLayer({ sessionId: "s", layerId, minimized: false });
     window = control.snapshot("s").windows[0]!;
     expect(window.layers[1]!.minimized).toBe(false);
     expect(window.focusedPaneId).toBe(right);
@@ -152,14 +152,14 @@ describe("fake mux client (LPT-020)", () => {
     const { mux, control } = seeded();
     const left = control.paneIdByLabel("s", "left");
     const right = control.paneIdByLabel("s", "right");
-    await mux.movePane!({ sessionId: "s", paneId: left, targetPaneId: right, direction: "column", side: "after" });
+    await mux.movePane({ sessionId: "s", paneId: left, targetPaneId: right, direction: "column", side: "after" });
     const root = control.snapshot("s").windows[0]!.layers[0]!.root as MuxSplitNode;
     expect(root.type).toBe("split");
     expect(root.direction).toBe("column");
     expect(paneIds(root)).toEqual([right, left]);
     expect(control.snapshot("s").windows[0]!.focusedPaneId).toBe(left);
     await expect(
-      mux.movePane!({ sessionId: "s", paneId: left, targetPaneId: left, direction: "row", side: "after" }),
+      mux.movePane({ sessionId: "s", paneId: left, targetPaneId: left, direction: "row", side: "after" }),
     ).rejects.toThrow(/cannot move/);
   });
 });

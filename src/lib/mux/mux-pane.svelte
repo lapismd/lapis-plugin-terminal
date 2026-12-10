@@ -29,7 +29,6 @@
   } = $props();
 
   let title = $derived(pane?.label || "Terminal pane");
-  let canFloat = $derived(Boolean(context.store.client.floatPane));
   function paneWindow() {
     const view = context.store.view(sessionId);
     return view ? findWindowOfPane(view, paneId) : null;
@@ -47,13 +46,11 @@
     return layer?.layerId ?? null;
   });
   let canMove = $derived.by(() => {
-    if (readOnly || zoomed || !context.store.client.movePane) return false;
+    if (readOnly || zoomed) return false;
     const window = paneWindow();
     return window ? windowPaneIds(window).length > 1 : false;
   });
-  let canMinimize = $derived(
-    Boolean(floatingLayerId) && Boolean(context.store.client.minimizeLayer),
-  );
+  let canMinimize = $derived(Boolean(floatingLayerId));
 
   let error = $state<string | null>(null);
   // Renderer mounting moves focus programmatically; only later focus counts.
@@ -103,13 +100,13 @@
   }
 
   function toggleFloat() {
-    act((client) => client.floatPane!({ sessionId, paneId, floating: !floating }));
+    act((client) => client.floatPane({ sessionId, paneId, floating: !floating }));
   }
 
   function minimize() {
     const layerId = floatingLayerId;
     if (!layerId) return;
-    act((client) => client.minimizeLayer!({ sessionId, layerId, minimized: true }));
+    act((client) => client.minimizeLayer({ sessionId, layerId, minimized: true }));
   }
 
   async function close() {
@@ -197,7 +194,7 @@
   <header
     class="mux-pane-header"
     data-testid="mux-pane-header"
-    data-mux-drag-handle={floating && context.store.client.moveLayer ? "" : undefined}
+    data-mux-drag-handle={floating ? "" : undefined}
   >
     <span
       class={["mux-pane-grip", { "mux-pane-grip--movable": canMove }]}
@@ -216,9 +213,7 @@
         {#if !zoomed}
           {@render action("Split right", "columns-2", () => split("row"))}
           {@render action("Split down", "rows-2", () => split("column"))}
-          {#if canFloat}
-            {@render action(floating ? "Dock pane" : "Float pane", "copy", toggleFloat, floating)}
-          {/if}
+          {@render action(floating ? "Dock pane" : "Float pane", "copy", toggleFloat, floating)}
         {/if}
         {@render action(
           zoomed ? "Restore pane" : "Zoom pane",

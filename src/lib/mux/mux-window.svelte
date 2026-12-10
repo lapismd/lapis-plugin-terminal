@@ -108,7 +108,7 @@
     const handle = target?.closest<HTMLElement>("[data-mux-move-handle]");
     const source = handle?.closest<HTMLElement>("[data-pane-id]")?.dataset.paneId;
     const client = context?.store.client;
-    if (!handle || !source || !client?.movePane || !view || event.button !== 0) return;
+    if (!handle || !source || !client || !view || event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
     try {
@@ -130,7 +130,7 @@
       drop = null;
       if (!landing) return;
       void context!.store.command(sessionId, (mux) =>
-        mux.movePane!({
+        mux.movePane({
           sessionId,
           paneId: source,
           targetPaneId: landing.paneId,
@@ -147,7 +147,7 @@
   function startLayerDrag(event: PointerEvent, layer: MuxLayer) {
     const target = event.target as Element | null;
     const client = context?.store.client;
-    if (!client?.moveLayer || !body || !view || event.button !== 0) return;
+    if (!client || !body || !view || event.button !== 0) return;
     if (!target?.closest("[data-mux-drag-handle]") || target.closest("button")) return;
     if (target.closest("[data-mux-move-handle]")) return;
     event.preventDefault();
@@ -176,7 +176,7 @@
       handle.removeEventListener("pointercancel", end);
       if (latest !== origin) {
         await context!.store.command(sessionId, (mux) =>
-          mux.moveLayer!({ sessionId, layerId: layer.layerId, bounds: latest }),
+          mux.moveLayer({ sessionId, layerId: layer.layerId, bounds: latest }),
         );
       }
       const { [layer.layerId]: _done, ...rest } = dragBounds;
@@ -191,7 +191,7 @@
     if (!view) return;
     const sessionId = view.sessionId;
     void context!.store.command(sessionId, (mux) =>
-      mux.minimizeLayer!({ sessionId, layerId: layer.layerId, minimized: false }),
+      mux.minimizeLayer({ sessionId, layerId: layer.layerId, minimized: false }),
     );
   }
 
@@ -291,19 +291,15 @@
       <ul class="mux-window-minimized" aria-label="Minimized layers" data-testid="mux-minimized">
         {#each minimized as layer (layer.layerId)}
           <li class="mux-window-chip" data-testid="mux-minimized-chip" data-layer-id={layer.layerId}>
-            {#if context?.store.client.minimizeLayer}
-              <button
-                type="button"
-                class="mux-window-chip-button"
-                aria-label={`Restore ${layerLabel(layer)}`}
-                onclick={() => restoreLayer(layer)}
-              >
-                <WorkspaceIcon name="terminal" />
-                {layerLabel(layer)}
-              </button>
-            {:else}
+            <button
+              type="button"
+              class="mux-window-chip-button"
+              aria-label={`Restore ${layerLabel(layer)}`}
+              onclick={() => restoreLayer(layer)}
+            >
+              <WorkspaceIcon name="terminal" />
               {layerLabel(layer)}
-            {/if}
+            </button>
           </li>
         {/each}
       </ul>
@@ -402,15 +398,11 @@
 
   .mux-window-chip {
     display: flex;
-    padding: 0.125rem 0.625rem;
+    padding: 0;
     border-radius: 999px;
     font-size: 0.75rem;
     border: 1px solid var(--mux-window-border);
     background: var(--ui-workspace-view-background);
-  }
-
-  .mux-window-chip:has(.mux-window-chip-button) {
-    padding: 0;
   }
 
   .mux-window-chip-button {

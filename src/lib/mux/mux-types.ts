@@ -160,32 +160,31 @@ export type TerminalMuxClient = {
    */
   openStream?(request: { sessionId: string; paneId: string }): Promise<void>;
   /**
-   * Optional. With `floating: true`, move a pane out of its layout into a new
+   * With `floating: true`, move a pane out of its layout into a new
    * floating layer at `bounds` (window fractions; provider default when
    * omitted). With `floating: false`, dock a floating pane back into the
-   * tiled layer. Providers without floating support omit it and the UI
-   * hides the control.
+   * tiled layer.
    */
-  floatPane?(request: {
+  floatPane(request: {
     sessionId: string;
     paneId: string;
     floating: boolean;
     bounds?: MuxRect;
   }): Promise<void>;
-  /** Optional. Move or resize a floating layer to `bounds` (window fractions). */
-  moveLayer?(request: { sessionId: string; layerId: string; bounds: MuxRect }): Promise<void>;
+  /** Move or resize a floating layer to `bounds` (window fractions). */
+  moveLayer(request: { sessionId: string; layerId: string; bounds: MuxRect }): Promise<void>;
   /**
-   * Optional. Move a pane beside `targetPaneId`, splitting the target in
+   * Move a pane beside `targetPaneId`, splitting the target in
    * `direction` with the moved pane on `side`. A floating pane moved onto a
    * tiled pane becomes tiled.
    */
-  movePane?(request: {
+  movePane(request: {
     sessionId: string;
     paneId: string;
     targetPaneId: string;
     direction: MuxDirection;
     side: MuxSplitSide;
   }): Promise<void>;
-  /** Optional. Minimize a floating layer to a chip, or restore it. */
-  minimizeLayer?(request: { sessionId: string; layerId: string; minimized: boolean }): Promise<void>;
+  /** Minimize a floating layer to a chip, or restore it. */
+  minimizeLayer(request: { sessionId: string; layerId: string; minimized: boolean }): Promise<void>;
 };
