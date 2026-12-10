@@ -277,6 +277,8 @@
   .terminal-surface {
     position: relative;
     flex: 1;
+    /* Outside the measured element, so fitting is unaffected. */
+    margin-left: var(--terminal-surface-inset, 0.5rem);
     min-width: 0;
     min-height: 0;
     color: var(--ui-workspace-view-foreground);

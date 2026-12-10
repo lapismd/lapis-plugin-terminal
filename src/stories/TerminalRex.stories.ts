@@ -314,6 +314,28 @@ export const WindowHeader: Story = {
   },
 };
 
+/**
+ * A realistic Rex session for reviewing UI changes before host wiring: a
+ * named session with three windows, a split with a pane another client
+ * sizes, and panes that behave like zsh (try `ls`, `printf hi`, `clear`).
+ */
+export const Playground: Story = {
+  args: { scenario: "playground" },
+  play: async ({ canvasElement }) => {
+    const canvas = await panes(canvasElement, 3, 3);
+    expect(canvas.getByTestId("mux-session-label")).toHaveTextContent("Onboarding");
+    const tabs = canvas.getAllByRole("tab");
+    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(["zsh ~", "logs", "scratch"]);
+    expect(canvas.getAllByTestId("mux-pane").find((pane) => pane.dataset.focused === "true"))
+      .toHaveAttribute("aria-label", "zsh");
+    await userEvent.click(tabs[1]!);
+    await waitFor(() => expect(canvas.getAllByRole("tab")[1]).toHaveAttribute("aria-selected", "true"));
+    await panes(canvasElement, 1, 1);
+    await userEvent.click(canvas.getAllByRole("tab")[0]!);
+    await panes(canvasElement, 3, 3);
+  },
+};
+
 export const RemotePane: Story = {
   args: { scenario: "remote" },
   play: async ({ canvasElement }) => {

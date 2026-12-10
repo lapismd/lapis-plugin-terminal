@@ -335,14 +335,15 @@
     color: var(--ui-workspace-view-foreground);
   }
 
-  /* Like Rex, inactive panes recede behind a soft grey veil until focused. */
-  .mux-pane:not(.mux-pane--focused) {
-    background: color-mix(in srgb, var(--ui-workspace-muted, #f4f4f5) 70%, var(--ui-workspace-view-background));
-  }
-
-  .mux-pane:not(.mux-pane--focused) .mux-pane-frame {
-    opacity: 0.55;
-    filter: grayscale(0.6) blur(0.35px);
+  /* Like Rex, inactive panes recede behind one grey veil, edge to edge. */
+  .mux-pane:not(.mux-pane--focused) .mux-pane-frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: color-mix(in srgb, var(--ui-workspace-muted, #f4f4f5) 55%, transparent);
+    backdrop-filter: grayscale(0.6) blur(0.5px);
   }
 
   /* Placeholder text stays readable (WCAG AA) while it recedes. */
@@ -474,15 +475,15 @@
     flex: 1;
     min-width: 0;
     min-height: 0;
+    position: relative;
     align-items: flex-start;
     justify-content: flex-start;
     overflow: hidden;
-  }
-
-  .mux-pane--foreign .mux-pane-frame {
-    align-items: center;
-    justify-content: center;
-    background: var(--ui-workspace-muted, var(--muted, transparent));
+    /* The terminal background fills the whole pane, including fit remainders
+       and the area around an imposed grid. */
+    background: var(--ui-workspace-view-background);
+    /* A small inset keeps text off the card edge, like the Terminal panel. */
+    padding-left: var(--terminal-surface-inset, 0.5rem);
   }
 
   .mux-pane-surface {
@@ -500,7 +501,7 @@
     width: max-content;
     height: max-content;
     transform: scale(var(--mux-scale, 1));
-    transform-origin: center;
+    transform-origin: top left;
     background: var(--ui-workspace-view-background);
   }
 
