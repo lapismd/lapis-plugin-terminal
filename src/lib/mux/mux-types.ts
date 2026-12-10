@@ -77,7 +77,10 @@ export type MuxPane = {
   streamId: string | null;
   label: string;
   kind: MuxPaneKind;
-  /** The pane runs on a host this client cannot attach to. */
+  /**
+   * The pane runs on another host, so its files are not the provider's.
+   * It still streams when it has a `streamId`.
+   */
   remote: boolean;
   ownership: MuxOwnership;
   /** Cell size the controlling client set; letterboxes foreign panes. */

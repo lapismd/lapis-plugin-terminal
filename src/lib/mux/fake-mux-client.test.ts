@@ -28,6 +28,28 @@ describe("fake mux client (LPT-020)", () => {
     expect(Object.values(attached.panes).every((pane) => pane.streamId)).toBe(true);
   });
 
+  it("streams remote terminals unless they cannot attach (LPT-029)", () => {
+    const fake = createFakeMuxTerminalClient();
+    const view = fake.control.seedSession({
+      sessionId: "r",
+      label: "fleet",
+      windows: [
+        {
+          label: "hosts",
+          layout: {
+            direction: "row",
+            before: { label: "build-box", remote: true },
+            after: { label: "gpu-box", remote: true, attachable: false },
+          },
+        },
+      ],
+    });
+    const byLabel = Object.fromEntries(Object.values(view.panes).map((pane) => [pane.label, pane]));
+    expect(byLabel["build-box"]).toMatchObject({ remote: true, kind: "terminal" });
+    expect(byLabel["build-box"]!.streamId).toBeTruthy();
+    expect(byLabel["gpu-box"]).toMatchObject({ remote: true, streamId: null });
+  });
+
   it("renames sessions and windows, restoring defaults on empty (LPT-032)", async () => {
     const { mux, control, view } = seeded();
     const windowId = view.windows[1]!.windowId;

@@ -60,11 +60,12 @@
   let foreign = $derived(pane?.ownership === "other");
   let placeholder = $derived.by(() => {
     if (!pane) return { icon: "loader", title: "Pane unavailable", text: "Waiting for the next layout." };
-    if (pane.remote) {
+    // A remote terminal with a stream renders like a local one (LPT-029).
+    if (pane.kind === "terminal" && !pane.streamId && pane.remote) {
       return {
         icon: "globe",
         title: "Remote pane",
-        text: `${pane.label} runs on another host and cannot be shown here.`,
+        text: `${pane.label} runs on another host that does not stream its output here.`,
       };
     }
     if (pane.kind !== "terminal" || !pane.streamId) {
@@ -245,6 +246,17 @@
         <span class="mux-pane-grip-icon mux-pane-grip-icon--move"><WorkspaceIcon name="move" /></span>
       {/if}
       <span class="mux-pane-title" data-testid="mux-pane-title">{title}</span>
+      {#if pane?.remote && !placeholder}
+        <span
+          class="mux-pane-remote"
+          role="img"
+          aria-label="Runs on another host"
+          title="Runs on another host"
+          data-testid="mux-pane-remote"
+        >
+          <WorkspaceIcon name="globe" />
+        </span>
+      {/if}
     </span>
     {#if !readOnly}
       <div class="mux-pane-actions" role="toolbar" aria-label={`${title} actions`}>
@@ -384,6 +396,12 @@
 
   .mux-pane--focused .mux-pane-header {
     color: var(--ui-workspace-view-foreground);
+  }
+
+  .mux-pane-remote {
+    display: inline-flex;
+    flex: 0 0 auto;
+    --ui-workspace-icon-size: 0.875rem;
   }
 
   .mux-pane-header[data-mux-drag-handle] {
