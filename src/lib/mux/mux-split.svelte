@@ -142,39 +142,39 @@
     overflow: hidden;
   }
 
-  /* A hairline between flush panes, with a wider invisible grab area. */
+  /* A 7px grab strip that overlaps its neighbours by 3px each side, so the
+     layout gap is a 1px hairline drawn in its centre. */
   .mux-split-divider {
+    --mux-divider-line: var(--ui-workspace-border, var(--border, currentColor));
     position: relative;
     z-index: 1;
-    flex: 0 0 1px;
-    background: var(--ui-workspace-border, var(--border, currentColor));
+    flex: 0 0 7px;
     touch-action: none;
-    transition: background-color 120ms ease;
   }
 
-  .mux-split-divider::before {
-    content: "";
-    position: absolute;
+  .mux-split--row > .mux-split-divider {
+    margin: 0 -3px;
+    cursor: col-resize;
+    background: linear-gradient(to right, transparent 3px, var(--mux-divider-line) 3px 4px, transparent 4px);
   }
 
-  .mux-split--row > .mux-split-divider::before {
-    inset: 0 -3px;
-  }
-
-  .mux-split--column > .mux-split-divider::before {
-    inset: -3px 0;
+  .mux-split--column > .mux-split-divider {
+    margin: -3px 0;
+    cursor: row-resize;
+    background: linear-gradient(to bottom, transparent 3px, var(--mux-divider-line) 3px 4px, transparent 4px);
   }
 
   .mux-split-divider:hover,
   .mux-split--dragging > .mux-split-divider {
-    background: var(--ui-workspace-focus-ring, var(--ring, currentColor));
+    --mux-divider-line: var(--ui-workspace-focus-ring, var(--ring, currentColor));
   }
 
-  .mux-split--row > .mux-split-divider {
+  /* Keep the resize cursor while dragging across the panes. */
+  .mux-split--row.mux-split--dragging {
     cursor: col-resize;
   }
 
-  .mux-split--column > .mux-split-divider {
+  .mux-split--column.mux-split--dragging {
     cursor: row-resize;
   }
 

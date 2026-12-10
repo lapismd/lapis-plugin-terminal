@@ -247,10 +247,13 @@
     border: 1px solid var(--mux-window-border);
     border-radius: var(--mux-window-radius);
     background: var(--ui-workspace-view-background);
+    /* Contain divider and pane stacking so floating layers stay on top. */
+    isolation: isolate;
   }
 
   .mux-window-floating {
     position: absolute;
+    z-index: 1;
     display: flex;
     box-sizing: border-box;
     overflow: hidden;

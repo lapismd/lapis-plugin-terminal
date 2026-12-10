@@ -35,8 +35,9 @@ export const MUX_STORY_WINDOWS: Record<MuxStoryScenario, FakeMuxWindowSpec> = {
   },
   floating: {
     label: "dev",
-    layout: "editor",
-    floating: [{ layout: "scratch", bounds: { x: 0.5, y: 0.1, width: 0.42, height: 0.35 } }],
+    // The floating layer sits over the tiled divider (stacking regression).
+    layout: { direction: "row", before: "editor", after: "server" },
+    floating: [{ layout: "scratch", bounds: { x: 0.3, y: 0.1, width: 0.42, height: 0.35 } }],
   },
   minimized: {
     label: "dev",

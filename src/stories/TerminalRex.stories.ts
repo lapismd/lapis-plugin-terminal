@@ -97,13 +97,22 @@ export const Zoomed: Story = {
 export const FloatingLayer: Story = {
   args: { scenario: "floating" },
   play: async ({ canvasElement }) => {
-    const canvas = await panes(canvasElement, 2, 2);
+    const canvas = await panes(canvasElement, 3, 3);
     const layer = canvas.getByTestId("mux-floating-layer");
     expect(within(layer).getByRole("group", { name: "scratch" })).toBeTruthy();
     // Bounds are fractions of the window.
-    expect(layer.style.left).toBe("50%");
+    expect(layer.style.left).toBe("30%");
     expect(layer.style.width).toBe("42%");
     expect(canvas.queryByTestId("mux-minimized")).toBeNull();
+
+    // The tiled divider must stay beneath the floating layer.
+    const divider = canvas.getByRole("separator", { name: "Resize split" }).getBoundingClientRect();
+    const over = layer.getBoundingClientRect();
+    const hit = canvasElement.ownerDocument.elementFromPoint(
+      divider.left + divider.width / 2,
+      over.top + over.height / 2,
+    );
+    expect(layer.contains(hit)).toBe(true);
 
     // Dragging the floating pane's header sends moveLayer (LPT-031).
     const header = within(layer).getByTestId("mux-pane-header");
@@ -119,11 +128,11 @@ export const FloatingLayer: Story = {
         bubbles: true,
       }),
     );
-    await waitFor(() => expect(layer.style.left).toBe("30%"));
+    await waitFor(() => expect(layer.style.left).toBe("10%"));
     layer.dispatchEvent(new PointerEvent("pointerup", { ...start, bubbles: true }));
     await waitFor(() => {
       const moved = control(canvasElement).snapshot(MUX_STORY_SESSION).windows[0]!.layers[1]!;
-      expect(moved.bounds!.x).toBeCloseTo(0.3);
+      expect(moved.bounds!.x).toBeCloseTo(0.1);
       expect(moved.bounds!.y).toBeCloseTo(0.2);
     });
   },
