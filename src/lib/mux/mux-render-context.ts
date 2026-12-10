@@ -19,6 +19,12 @@ export type MuxRenderContext = {
   claimMode: () => TerminalMuxClaimSetting;
   /** Ask before closing a pane or window; without it, closing proceeds. */
   confirm?: (request: MuxConfirmRequest) => Promise<boolean>;
+  /** Attach another provider session and open its windows (LPT-032). */
+  attachSession?: (sessionId: string) => Promise<void>;
+  /** Create a named session and attach it (LPT-032). */
+  createSession?: (label?: string) => Promise<void>;
+  /** Show the leaf for a window, opening one if none exists (LPT-032). */
+  revealWindow?: (sessionId: string, windowId: string) => Promise<void>;
 };
 
 export const MUX_UNAVAILABLE_REASON =

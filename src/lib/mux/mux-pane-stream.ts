@@ -9,6 +9,11 @@ export type MuxPaneStreamOptions = {
   open?: () => Promise<void>;
   /** Whether this client may send size for the pane (LPT-027). */
   canResize: () => boolean;
+  /**
+   * The grid another client imposes on the pane. The renderer holds this
+   * size instead of fitting its element, so output lines up with the PTY.
+   */
+  fixedSize?: () => { cols: number; rows: number } | null;
   /** Take keyboard focus on mount; only the provider's focused pane does. */
   focus?: boolean;
   /** Floating panes are read-only in v1 (LPT-028). */
@@ -19,10 +24,10 @@ export type MuxPaneStreamOptions = {
   /** Mounting focus has settled; later focus changes come from the user. */
   onReady?: () => void;
   /**
-   * Receives a function that re-sends the fitted size, for when
-   * `canResize()` turns true after a claim.
+   * Receives a function that re-applies `fixedSize()` and re-sends the fitted
+   * size, for when ownership or the imposed size changes.
    */
-  onResizeControl?: (resend: () => void) => void;
+  onResizeControl?: (sync: () => void) => void;
 };
 
 /**
@@ -81,7 +86,12 @@ export function attachMuxPaneStream(
           sendResize();
         }),
       );
-      options.onResizeControl?.(sendResize);
+      const sync = () => {
+        renderer?.setFixedSize?.(options.fixedSize?.() ?? null);
+        sendResize();
+      };
+      renderer.setFixedSize?.(options.fixedSize?.() ?? null);
+      options.onResizeControl?.(sync);
       await options.open?.();
       if (cancelled) return;
       opened = true;

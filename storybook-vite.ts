@@ -11,6 +11,11 @@ export const storybookOptimizeDeps = {
     "@lapismd/design-core > bits-ui",
     "storybook > @testing-library/dom",
     "@storybook/addon-a11y/preview",
+    // App-backed workspace stories load the App's Markdown stack (CommonJS).
+    "@lapis-notes/api > @lapismd/mira > unified",
+    "@lapis-notes/api > @lapismd/mira > rehype-highlight > lowlight",
+    "@lapis-notes/api > @lapismd/mira > remark-frontmatter",
+    "@lapis-notes/api > @lapismd/mira > remark-emoji",
   ],
   esbuildOptions: { target: "esnext" },
 };

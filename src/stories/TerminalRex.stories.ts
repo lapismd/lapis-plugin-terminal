@@ -264,6 +264,11 @@ export const OwnedByAnotherClient: Story = {
     const pane = canvas.getByTestId("mux-pane");
     expect(pane).toHaveAttribute("data-ownership", "other");
     expect(control(canvasElement).resizes).toEqual([]);
+    // The renderer holds the provider's grid instead of fitting the pane.
+    const size = control(canvasElement).snapshot(MUX_STORY_SESSION).panes[
+      pane.dataset.paneId!
+    ]!.size!;
+    expect(canvas.getByTestId("mux-pane-surface")).toHaveAttribute("data-cols", String(size.cols));
     await userEvent.click(canvas.getByRole("button", { name: "Take control" }));
     await waitFor(() => expect(pane).toHaveAttribute("data-ownership", "self"));
     expect(canvas.queryByRole("button", { name: "Take control" })).toBeNull();
@@ -274,6 +279,74 @@ export const OwnedByAnotherClient: Story = {
         (call) => call.method === "claimPane" && (call.request as { mode: string }).mode === "take",
       ),
     ).toBe(true);
+  },
+};
+
+export const WindowHeader: Story = {
+  args: { scenario: "two-way" },
+  play: async ({ canvasElement }) => {
+    const canvas = await panes(canvasElement, 2, 2);
+    const root = canvasElement.querySelector<HTMLElement & { __muxReveals?: string[] }>(
+      '[data-testid="mux-story"]',
+    )!;
+    expect(canvas.getByTestId("mux-session-label")).toHaveTextContent("work");
+    expect(canvas.getAllByRole("tab")).toHaveLength(1);
+    expect(canvas.getByRole("tab")).toHaveAttribute("aria-selected", "true");
+    await userEvent.click(canvas.getByRole("button", { name: "New window" }));
+    await waitFor(() => expect(canvas.getAllByRole("tab")).toHaveLength(2));
+    const added = canvas.getAllByRole("tab")[1]!;
+    expect(added).toHaveAttribute("aria-selected", "false");
+    await userEvent.click(added);
+    expect(root.__muxReveals).toEqual([added.dataset.windowId]);
+    // LPT-032: a new session is named in the header before it is created.
+    await userEvent.click(canvas.getByTestId("mux-session-menu"));
+    const body = within(canvasElement.ownerDocument.body);
+    await waitFor(() => expect(body.getAllByTestId("mux-session-option")).toHaveLength(1));
+    await userEvent.click(body.getByTestId("mux-session-new"));
+    const name = await canvas.findByRole("textbox", { name: "New session name" });
+    await waitFor(() => expect(name).toHaveFocus());
+    await userEvent.type(name, "Onboarding{Enter}");
+    await waitFor(() =>
+      expect(
+        control(canvasElement).calls.find((call) => call.method === "createSession")?.request,
+      ).toEqual({ label: "Onboarding" }),
+    );
+    // LPT-032: the picker is a searchable command view that can create the
+    // session it does not find.
+    await userEvent.click(canvas.getByTestId("mux-session-menu"));
+    const search = await body.findByTestId("mux-session-search");
+    await userEvent.type(search, "Release");
+    await waitFor(() => expect(body.queryAllByTestId("mux-session-option")).toHaveLength(0));
+    await userEvent.click(body.getByTestId("mux-session-create"));
+    await waitFor(() =>
+      expect(
+        control(canvasElement).calls.filter((call) => call.method === "createSession").at(-1)?.request,
+      ).toEqual({ label: "Release" }),
+    );
+    // LPT-032: hovering a tab reveals its close button.
+    expect(canvas.getAllByTestId("mux-window-tab-close")).toHaveLength(2);
+  },
+};
+
+/**
+ * A realistic Rex session for reviewing UI changes before host wiring: a
+ * named session with three windows, a split with a pane another client
+ * sizes, and panes that behave like zsh (try `ls`, `printf hi`, `clear`).
+ */
+export const Playground: Story = {
+  args: { scenario: "playground" },
+  play: async ({ canvasElement }) => {
+    const canvas = await panes(canvasElement, 3, 3);
+    expect(canvas.getByTestId("mux-session-label")).toHaveTextContent("Onboarding");
+    const tabs = canvas.getAllByRole("tab");
+    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(["zsh ~", "logs", "scratch"]);
+    expect(canvas.getAllByTestId("mux-pane").find((pane) => pane.dataset.focused === "true"))
+      .toHaveAttribute("aria-label", "zsh");
+    await userEvent.click(tabs[1]!);
+    await waitFor(() => expect(canvas.getAllByRole("tab")[1]).toHaveAttribute("aria-selected", "true"));
+    await panes(canvasElement, 1, 1);
+    await userEvent.click(canvas.getAllByRole("tab")[0]!);
+    await panes(canvasElement, 3, 3);
   },
 };
 

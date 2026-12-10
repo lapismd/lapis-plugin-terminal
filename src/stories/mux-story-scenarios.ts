@@ -8,7 +8,8 @@ export type MuxStoryScenario =
   | "minimized"
   | "foreign"
   | "remote"
-  | "unavailable";
+  | "unavailable"
+  | "playground";
 
 export const MUX_STORY_SESSION = "story";
 
@@ -57,4 +58,24 @@ export const MUX_STORY_WINDOWS: Record<MuxStoryScenario, FakeMuxWindowSpec> = {
     },
   },
   unavailable: { label: "editor", layout: "editor" },
+  playground: {
+    label: "zsh ~",
+    layout: {
+      direction: "row",
+      ratio: 0.55,
+      before: "zsh",
+      after: {
+        direction: "column",
+        before: "server",
+        after: { label: "pairing", ownership: "other", size: { cols: 72, rows: 14 } },
+      },
+    },
+    focused: "zsh",
+  },
 };
+
+/** Further windows of the playground session, behind the header tabs. */
+export const MUX_PLAYGROUND_WINDOWS: FakeMuxWindowSpec[] = [
+  { label: "logs", layout: "tests" },
+  { label: "scratch", layout: "scratch" },
+];

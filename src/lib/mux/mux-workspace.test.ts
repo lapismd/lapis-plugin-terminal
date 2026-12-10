@@ -65,17 +65,21 @@ describe("mux workspace leaf lifecycle (LPT-023, LPT-026)", () => {
     await workspace.attachSession("s");
     await flush();
     expect(opened.map((entry) => entry.state.windowId)).toEqual(windowIds());
-    expect(opened.every((entry) => entry.placement === "bottom")).toBe(true);
+    expect(opened.every((entry) => entry.placement === "main")).toBe(true);
     expect(opened[0]!.state).toEqual({ provider: "fake-mux", sessionId: "s", windowId: windowIds()[0] });
     expect(revealed).toEqual([windowIds()[1]]);
     expect(commits).toContain("sync-terminal-mux-windows");
   });
 
-  it("uses the main-area placement setting", async () => {
-    const { workspace, opened } = setup({ rexPlacement: "main" });
-    await workspace.attachSession("s");
+  it("opens in the main area by default and honours the bottom-panel setting", async () => {
+    const main = setup();
+    await main.workspace.attachSession("s");
     await flush();
-    expect(opened.map((entry) => entry.placement)).toEqual(["main", "main"]);
+    expect(main.opened.map((entry) => entry.placement)).toEqual(["main", "main"]);
+    const bottom = setup({ rexPlacement: "bottom" });
+    await bottom.workspace.attachSession("s");
+    await flush();
+    expect(bottom.opened.map((entry) => entry.placement)).toEqual(["bottom", "bottom"]);
   });
 
   it("opens and closes leaves when the provider adds or removes windows", async () => {
@@ -131,6 +135,32 @@ describe("mux workspace leaf lifecycle (LPT-023, LPT-026)", () => {
     expect(methods).not.toContain("closePane");
     expect(workspace.store()?.isAttached("s")).toBe(false);
     expect(control.snapshot("s").windows).toHaveLength(2);
+  });
+
+  it("creates a named session and opens its windows (LPT-032)", async () => {
+    const { workspace, control, opened } = setup({ shell: "/bin/zsh" });
+    const view = await workspace.createSession("  Onboarding ");
+    await flush();
+    expect(control.calls.find((call) => call.method === "createSession")?.request).toEqual({
+      label: "Onboarding",
+      shell: "/bin/zsh",
+    });
+    expect(view?.label).toBe("Onboarding");
+    expect(opened.map((entry) => entry.state.sessionId)).toContain(view!.sessionId);
+  });
+
+  it("reveals a window's leaf, reopening it when it was closed (LPT-032)", async () => {
+    const { workspace, leaves, opened, revealed, windowIds } = setup();
+    await workspace.attachSession("s");
+    await flush();
+    const [first, second] = windowIds();
+    await workspace.revealWindow("s", first!);
+    expect(revealed.at(-1)).toBe(first);
+    const count = opened.length;
+    leaves.find((leaf) => leaf.muxState.windowId === second)!.close();
+    await workspace.revealWindow("s", second!);
+    expect(opened).toHaveLength(count + 1);
+    expect(revealed.at(-1)).toBe(second);
   });
 
   it("keeps the session attached when a leaf moves (unload then load)", async () => {

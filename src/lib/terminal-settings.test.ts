@@ -6,7 +6,7 @@ import {
 } from "./terminal-settings";
 
 const MUX_DEFAULTS = {
-  rexPlacement: "bottom",
+  rexPlacement: "main",
   rexFollowActiveWindow: false,
   rexClaimMode: "manual",
 } as const;
@@ -34,11 +34,11 @@ describe("terminal settings", () => {
 
   it("LPT-030 reads multiplexer settings by key and rejects unknown values", () => {
     expect(parseTerminalPluginSettings({
-      "terminal.rex.placement": "main",
+      "terminal.rex.placement": "bottom",
       "terminal.rex.followActiveWindow": true,
       "terminal.rex.claimMode": "focus",
     })).toMatchObject({
-      rexPlacement: "main",
+      rexPlacement: "bottom",
       rexFollowActiveWindow: true,
       rexClaimMode: "focus",
     });

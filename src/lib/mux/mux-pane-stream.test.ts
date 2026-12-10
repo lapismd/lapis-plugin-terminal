@@ -71,6 +71,35 @@ describe("mux pane stream (LPT-013, LPT-027)", () => {
     expect(renderer.dispose).toHaveBeenCalled();
   });
 
+  it("holds the size another client imposes and resumes fitting after a claim", async () => {
+    const { client, mux, control, paneId, streamId } = setup("other");
+    const { renderer } = testRenderer();
+    const held: Array<TerminalRendererSize | null> = [];
+    renderer.setFixedSize = (size) => void held.push(size);
+    let imposed: TerminalRendererSize | null = { cols: 132, rows: 43 };
+    let sync = () => {};
+    attachMuxPaneStream(element, {
+      sessions: client,
+      createRenderer: async () => renderer,
+      streamId,
+      open: () => mux.openStream!({ sessionId: "s", paneId }),
+      canResize: () => imposed === null,
+      fixedSize: () => imposed,
+      onGone: vi.fn(),
+      onError: vi.fn(),
+      onResizeControl: (control) => {
+        sync = control;
+      },
+    });
+    await flush();
+    expect(held).toEqual([{ cols: 132, rows: 43 }]);
+    expect(control.resizes).toEqual([]);
+    imposed = null;
+    sync();
+    expect(held.at(-1)).toBeNull();
+    expect(control.resizes).toEqual([{ streamId, cols: 90, rows: 30 }]);
+  });
+
   it("never sends size for a pane another client controls", async () => {
     const { client, mux, control, paneId, streamId } = setup("other");
     const { renderer } = testRenderer();

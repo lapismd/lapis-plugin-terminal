@@ -1,7 +1,7 @@
 import { View, type WorkspaceLeaf } from "@lapis-notes/api";
 import { mount, unmount } from "svelte";
 import type { TerminalPlugin } from "../terminal-plugin";
-import { findWindow } from "./mux-layout";
+import { muxWindowTitle } from "./mux-layout";
 import MuxWindow from "./mux-window.svelte";
 import {
   parseTerminalMuxViewState,
@@ -40,7 +40,7 @@ export class MuxWindowView extends View implements MuxWindowLeaf {
     const state = this.#state;
     if (!state) return "Terminal window";
     const view = this.plugin.mux.store()?.view(state.sessionId);
-    return findWindow(view, state.windowId)?.label || view?.label || "Terminal window";
+    return muxWindowTitle(view, state.windowId);
   }
 
   getIcon(): string {

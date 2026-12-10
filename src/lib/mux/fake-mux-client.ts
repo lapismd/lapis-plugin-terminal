@@ -114,6 +114,11 @@ export function createFakeMuxTerminalClient(
     greet?: boolean;
     /** Initial screen bytes for a pane; may contain ANSI escape sequences. */
     screen?: (pane: MuxPane) => string;
+    /**
+     * Shell behind each pane: maps typed input to output, given the pane's
+     * current column count. Without it, writes echo back unchanged.
+     */
+    respond?: (pane: MuxPane, data: string, cols: number) => string;
   } = {},
 ): FakeMuxTerminalClient {
   const greet = options.greet ?? true;
@@ -568,8 +573,16 @@ export function createFakeMuxTerminalClient(
       throw new Error("The fake mux client creates panes through mux commands");
     },
     async write(streamId, data) {
-      if (!paneByStream(streamId)) throw new Error("Terminal session is unavailable");
-      emitOutput(streamId, data);
+      const pane = paneByStream(streamId)?.pane;
+      if (!pane) throw new Error("Terminal session is unavailable");
+      if (!options.respond) {
+        emitOutput(streamId, data);
+        return;
+      }
+      const sent = [...resizes].reverse().find((entry) => entry.streamId === streamId);
+      const cols = pane.ownership === "other" ? (pane.size?.cols ?? 80) : (sent?.cols ?? 80);
+      const reply = options.respond(pane, data, cols);
+      if (reply) emitOutput(streamId, reply);
     },
     async resize(streamId, cols, rows) {
       if (!paneByStream(streamId)) throw new Error("Terminal session is unavailable");

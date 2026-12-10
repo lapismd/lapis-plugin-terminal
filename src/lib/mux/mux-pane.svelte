@@ -1,10 +1,12 @@
 <script lang="ts">
+  import * as Tooltip from "@lapismd/design-core/shadcn/tooltip";
   import { WorkspaceIcon } from "@lapismd/design-core/workspace/icon";
   import { containsPane, findWindowOfPane, windowPaneIds } from "./mux-layout";
   import { untrack } from "svelte";
   import { attachMuxPaneStream } from "./mux-pane-stream";
   import type { MuxRenderContext } from "./mux-render-context";
   import type { MuxPane } from "./mux-types";
+  import { isUserFocus, trackUserFocus } from "./user-focus";
 
   let {
     context,
@@ -77,14 +79,30 @@
   // Ownership changes keep the renderer; only a new stream remounts it.
   let streamKey = $derived(`${pane?.streamId ?? ""}:${readOnly}`);
   let resendSize: (() => void) | null = null;
+  /** The grid another client imposes; the renderer holds it (LPT-027). */
+  let imposed = $derived(
+    foreign && pane?.size ? { cols: pane.size.cols, rows: pane.size.rows } : null,
+  );
 
   $effect(() => {
-    if (pane?.ownership === "self") untrack(() => resendSize?.());
+    void imposed?.cols;
+    void imposed?.rows;
+    void pane?.ownership;
+    untrack(() => resendSize?.());
+  });
+
+  $effect(() => {
+    if (root) trackUserFocus(root);
   });
 
   function focusPane(event: Event) {
     if (readOnly || !pane) return;
-    if (event.type === "focusin" && !ready) return;
+    if (event.type === "focusin") {
+      // Only focus the user moved changes the provider's focused pane; a
+      // renderer mounting in the background must not (LPT-027).
+      const target = event.currentTarget as Element | null;
+      if (!ready || !isUserFocus(target?.ownerDocument)) return;
+    }
     if (!focused) {
       void context.store.command(sessionId, (client) => client.focusPane({ sessionId, paneId }));
     }
@@ -161,6 +179,7 @@
         ? () => client.openStream!({ sessionId, paneId })
         : undefined,
       canResize: () => !readOnly && pane?.ownership !== "other",
+      fixedSize: () => (readOnly ? null : imposed),
       focus: focused && !readOnly,
       readOnly,
       onGone: () => {
@@ -172,8 +191,8 @@
       onReady: () => {
         ready = true;
       },
-      onResizeControl: (resend) => {
-        resendSize = resend;
+      onResizeControl: (sync) => {
+        resendSize = sync;
       },
     });
   }
@@ -181,7 +200,14 @@
 
 <div
   bind:this={root}
-  class={["mux-pane", { "mux-pane--focused": focused, "mux-pane--foreign": foreign }]}
+  class={[
+    "mux-pane",
+    {
+      "mux-pane--focused": focused,
+      "mux-pane--foreign": foreign,
+      "mux-pane--docked": !floating,
+    },
+  ]}
   role="group"
   aria-label={pane?.label ?? "Terminal pane"}
   data-testid="mux-pane"
@@ -227,6 +253,29 @@
         {@render action(lastPane ? "Close window" : "Close pane", "x", () => void close())}
       </div>
     {/if}
+    {#if foreign && !placeholder && !error}
+      <Tooltip.Provider delayDuration={200}>
+        <Tooltip.Root>
+          <Tooltip.Trigger>
+            {#snippet child({ props })}
+              <button
+                {...props}
+                type="button"
+                class="mux-pane-action mux-pane-claim"
+                aria-label="Take control"
+                data-testid="mux-pane-claim"
+                onclick={takeControl}
+              >
+                <WorkspaceIcon name="mouse-pointer-click" />
+              </button>
+            {/snippet}
+          </Tooltip.Trigger>
+          <Tooltip.Content side="bottom">
+            Take control — another client sets this pane's size
+          </Tooltip.Content>
+        </Tooltip.Root>
+      </Tooltip.Provider>
+    {/if}
   </header>
   {#if placeholder}
     <div class="mux-pane-placeholder" data-testid="mux-pane-placeholder">
@@ -241,21 +290,13 @@
       <p class="mux-pane-placeholder-text">{error}</p>
     </div>
   {:else}
-    {#if foreign}
-      <div class="mux-pane-claim" data-testid="mux-pane-claim">
-        <span>Another client controls this pane's size.</span>
-        <button type="button" class="mux-pane-claim-button" onclick={takeControl}>
-          Take control
-        </button>
-      </div>
-    {/if}
     <div class="mux-pane-frame">
       {#key streamKey}
         <div
           class="mux-pane-surface terminal-surface"
           data-testid="mux-pane-surface"
-          style:--mux-cols={foreign && pane?.size ? pane.size.cols : null}
-          style:--mux-rows={foreign && pane?.size ? pane.size.rows : null}
+          data-cols={imposed?.cols}
+          data-rows={imposed?.rows}
           {@attach attachStream}
         ></div>
       {/key}
@@ -292,8 +333,24 @@
     color: var(--ui-workspace-view-foreground);
   }
 
-  /* Like Rex, inactive panes recede until focused. */
-  .mux-pane:not(.mux-pane--focused) .mux-pane-frame,
+  .mux-pane--docked {
+    border: 1px solid var(--mux-window-border, var(--ui-workspace-border, transparent));
+    border-radius: var(--mux-window-radius, 12px);
+  }
+
+  /* Like Rex, inactive panes (header included) recede behind one grey veil. */
+  .mux-pane:not(.mux-pane--focused)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    border-radius: inherit;
+    background: color-mix(in srgb, var(--ui-workspace-muted, #f4f4f5) 28%, transparent);
+    backdrop-filter: grayscale(0.35) blur(0.3px);
+  }
+
+  /* Placeholder text stays readable (WCAG AA) while it recedes. */
   .mux-pane:not(.mux-pane--focused) .mux-pane-placeholder {
     opacity: 0.72;
   }
@@ -381,7 +438,7 @@
 
   .mux-pane-actions:has(.mux-pane-action--pressed),
   .mux-pane--focused .mux-pane-actions,
-  .mux-pane-header:hover .mux-pane-actions,
+  .mux-pane:hover .mux-pane-actions,
   .mux-pane-actions:focus-within {
     opacity: 1;
   }
@@ -422,15 +479,15 @@
     flex: 1;
     min-width: 0;
     min-height: 0;
+    position: relative;
     align-items: flex-start;
     justify-content: flex-start;
-    padding: 0 0.875rem 0.5rem;
-  }
-
-  .mux-pane--foreign .mux-pane-frame {
-    align-items: center;
-    justify-content: center;
-    background: var(--ui-workspace-muted, var(--muted, transparent));
+    overflow: hidden;
+    /* The terminal background fills the whole pane, including fit remainders
+       and the area around an imposed grid. */
+    background: var(--ui-workspace-view-background);
+    /* A small inset keeps text off the card edge, like the Terminal panel. */
+    padding-left: var(--terminal-surface-inset, 0.5rem);
   }
 
   .mux-pane-surface {
@@ -440,33 +497,26 @@
     min-width: 0;
     min-height: 0;
     caret-color: transparent;
-    font: 13px/1.2 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 
+  /* An imposed grid keeps its own size at the shared terminal font; the pane
+     clips what does not fit, like the Rex app. */
   .mux-pane--foreign .mux-pane-surface {
-    width: min(100%, calc(var(--mux-cols, 80) * 1ch));
-    height: min(100%, calc(var(--mux-rows, 24) * 1lh));
+    flex: none;
+    width: max-content;
+    height: max-content;
     background: var(--ui-workspace-view-background);
   }
 
+  .mux-pane--foreign :global(.mux-pane-surface canvas) {
+    display: block;
+    height: auto;
+  }
+
+  /* Always visible on a pane another client sizes (LPT-027). */
   .mux-pane-claim {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.25rem 0.5rem;
-    font-size: 0.75rem;
-    border-bottom: 1px solid var(--ui-workspace-border, var(--border, currentColor));
-  }
-
-  .mux-pane-claim-button {
-    font: inherit;
-    padding: 0.125rem 0.5rem;
-    border-radius: 0.25rem;
-    border: 1px solid var(--ui-workspace-border, var(--border, currentColor));
-    background: var(--ui-workspace-view-background);
-    color: inherit;
-    cursor: pointer;
+    flex: none;
+    color: var(--ui-workspace-accent, var(--primary, #2563eb));
   }
 
   .mux-pane-placeholder {

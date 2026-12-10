@@ -4,6 +4,7 @@
   import { WorkspaceIcon } from "@lapismd/design-core/workspace/icon";
   import MuxPaneView from "./mux-pane.svelte";
   import MuxSplit from "./mux-split.svelte";
+  import MuxWindowHeader from "./mux-window-header.svelte";
   import {
     baseLayer,
     findWindow,
@@ -231,6 +232,7 @@
       "This window no longer exists in the multiplexer session.",
     )}
   {:else}
+    <MuxWindowHeader context={context!} {view} {windowId} />
     <!-- Pane moves start only from a pane's title chip. -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
@@ -342,7 +344,7 @@
     flex: 1;
     min-width: 0;
     min-height: 0;
-    padding: var(--mux-window-gap);
+    padding: 0 var(--mux-window-gap) var(--mux-window-gap);
     background: var(--ui-workspace-muted, var(--muted, transparent));
   }
 
@@ -352,10 +354,9 @@
     flex: 1;
     min-width: 0;
     min-height: 0;
-    overflow: hidden;
-    border: 1px solid var(--mux-window-border);
-    border-radius: var(--mux-window-radius);
-    background: var(--ui-workspace-view-background);
+    /* Docked panes are separate rounded cards separated by the window gap
+       (LPT-033); only floating layers keep a flat, single-frame structure. */
+    overflow: visible;
     /* Contain divider and pane stacking so floating layers stay on top. */
     isolation: isolate;
   }

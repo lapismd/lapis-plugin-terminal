@@ -192,12 +192,6 @@ async function pickSession(plugin: TerminalPlugin): Promise<void> {
 }
 
 async function newSession(plugin: TerminalPlugin): Promise<void> {
-  const mux = plugin.mux.mux;
-  if (!mux) return;
-  const settings = plugin.getSettings();
-  const created = await mux.createSession({
-    ...(settings.shell ? { shell: settings.shell } : {}),
-    ...(settings.cwd ? { cwd: settings.cwd } : {}),
-  });
-  await plugin.mux.attachSession(created.sessionId);
+  if (!plugin.mux.mux) return;
+  await plugin.mux.createSession();
 }

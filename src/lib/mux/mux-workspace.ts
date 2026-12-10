@@ -78,7 +78,50 @@ export class MuxWorkspace {
       createRenderer: () => this.host.createRenderer(),
       claimMode: () => this.host.settings().rexClaimMode,
       confirm: this.host.confirm ? (request) => this.host.confirm!(request) : undefined,
+      attachSession: async (sessionId) => {
+        await this.attachSession(sessionId);
+      },
+      createSession: async (label) => {
+        await this.createSession(label);
+      },
+      revealWindow: (sessionId, windowId) => this.revealWindow(sessionId, windowId),
     };
+  }
+
+  /** Create a session with the shell settings, named when `label` is set. */
+  async createSession(label?: string): Promise<MuxSessionView | null> {
+    const mux = this.mux;
+    if (!mux) throw new Error("Terminal multiplexer is unavailable");
+    const settings = this.host.settings();
+    const name = label?.trim();
+    const created = await mux.createSession({
+      ...(name ? { label: name } : {}),
+      ...(settings.shell ? { shell: settings.shell } : {}),
+      ...(settings.cwd ? { cwd: settings.cwd } : {}),
+    });
+    return this.attachSession(created.sessionId);
+  }
+
+  /** Reveal the leaf showing `windowId`, opening one when none does. */
+  async revealWindow(sessionId: string, windowId: string): Promise<void> {
+    const existing = this.leavesOf(sessionId).find(
+      (leaf) => leaf.muxState.windowId === windowId,
+    );
+    if (existing) {
+      await existing.reveal();
+      return;
+    }
+    const provider = this.store()?.provider;
+    if (!provider) return;
+    await this.host.openLeaf(
+      { provider, sessionId, windowId },
+      this.host.settings().rexPlacement,
+    );
+    this.host.commitLayout("open-terminal-mux-window");
+    const opened = this.leavesOf(sessionId).find(
+      (leaf) => leaf.muxState.windowId === windowId,
+    );
+    await opened?.reveal();
   }
 
   leavesOf(sessionId: string): MuxWindowLeaf[] {
