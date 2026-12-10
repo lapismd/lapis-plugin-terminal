@@ -1,0 +1,214 @@
+import type { TerminalRenderer } from "../renderers/terminal-renderer";
+import type { TerminalSessionClient } from "../terminal-session-fake";
+import type { TerminalMuxPlacement, TerminalPluginSettings } from "../terminal-settings";
+import { planLeafSync } from "./mux-layout";
+import type { MuxRenderContext } from "./mux-render-context";
+import { MuxSessionStore, type MuxSessionChange } from "./mux-session-store.svelte";
+import type { MuxSessionView, TerminalMuxClient } from "./mux-types";
+import type { TerminalMuxViewState } from "./mux-view-type";
+
+/** A loaded `terminal-mux` leaf as the coordinator sees it. */
+export type MuxWindowLeaf = {
+  readonly muxState: TerminalMuxViewState;
+  /** Detach the owning leaf. MUST NOT send provider commands. */
+  close(): void;
+  reveal(): Promise<void>;
+};
+
+export type MuxWorkspaceHost = {
+  sessions(): TerminalSessionClient;
+  settings(): TerminalPluginSettings;
+  createRenderer(): Promise<TerminalRenderer>;
+  /** Open a new leaf at `placement` with `terminal-mux` state. */
+  openLeaf(state: TerminalMuxViewState, placement: TerminalMuxPlacement): Promise<void>;
+  commitLayout(operation: string): void;
+  /** Defer the last-leaf detach check so a leaf move does not detach. */
+  defer?(run: () => void): void;
+};
+
+/**
+ * Keeps `terminal-mux` leaves in step with provider windows (LPT-023,
+ * LPT-026). One leaf per window, opened in provider order on attach, closed
+ * when the provider closes the window. Closing the last leaf for a session
+ * detaches and disowns it; it never destroys provider state.
+ */
+export class MuxWorkspace {
+  #store: MuxSessionStore | null = null;
+  #stopStore: (() => void) | null = null;
+  #leaves = new Map<string, Set<MuxWindowLeaf>>();
+  #openAll = new Set<string>();
+  #pendingDetach = new Set<string>();
+
+  constructor(private readonly host: MuxWorkspaceHost) {}
+
+  get mux(): TerminalMuxClient | null {
+    return this.host.sessions().mux ?? null;
+  }
+
+  get available(): boolean {
+    return Boolean(this.mux?.available);
+  }
+
+  /** Store for the current mux client; rebuilt when the host client changes. */
+  store(): MuxSessionStore | null {
+    const mux = this.mux;
+    if (!mux) {
+      this.#dropStore();
+      return null;
+    }
+    if (this.#store?.client !== mux) {
+      this.#dropStore();
+      this.#store = new MuxSessionStore(mux);
+      this.#stopStore = this.#store.onChange((change) => this.#onChange(change));
+      for (const sessionId of this.#leaves.keys()) {
+        void this.#store.ensureAttached(sessionId).catch(() => {});
+      }
+    }
+    return this.#store;
+  }
+
+  context(): MuxRenderContext | null {
+    const store = this.store();
+    if (!store) return null;
+    return {
+      store,
+      sessions: this.host.sessions(),
+      createRenderer: () => this.host.createRenderer(),
+      claimMode: () => this.host.settings().rexClaimMode,
+    };
+  }
+
+  leavesOf(sessionId: string): MuxWindowLeaf[] {
+    return [...(this.#leaves.get(sessionId) ?? [])];
+  }
+
+  /** Attach a session and open one leaf per window in provider order. */
+  async attachSession(sessionId: string): Promise<MuxSessionView | null> {
+    const store = this.store();
+    if (!store) throw new Error(this.mux?.reason ?? "Terminal multiplexer is unavailable");
+    if (store.isAttached(sessionId)) {
+      const current = store.view(sessionId);
+      if (current) await this.#sync(current, null);
+      return current;
+    }
+    this.#openAll.add(sessionId);
+    try {
+      return await store.ensureAttached(sessionId);
+    } finally {
+      this.#openAll.delete(sessionId);
+    }
+  }
+
+  /** A `terminal-mux` view loaded, including from a restored layout. */
+  register(leaf: MuxWindowLeaf): void {
+    const { sessionId } = leaf.muxState;
+    this.#pendingDetach.delete(sessionId);
+    let set = this.#leaves.get(sessionId);
+    if (!set) this.#leaves.set(sessionId, (set = new Set()));
+    set.add(leaf);
+    const store = this.store();
+    if (!store || store.provider !== leaf.muxState.provider) return;
+    if (store.isAttached(sessionId)) {
+      const view = store.view(sessionId);
+      if (view) void this.#sync(view, view);
+      return;
+    }
+    void store.ensureAttached(sessionId).catch((error: unknown) => {
+      // A restored leaf whose session is gone closes itself (LPT-023).
+      if (isGone(error)) this.#closeAll(sessionId, "close-terminal-mux-window");
+    });
+  }
+
+  unregister(leaf: MuxWindowLeaf): void {
+    const { sessionId } = leaf.muxState;
+    const set = this.#leaves.get(sessionId);
+    if (!set?.delete(leaf)) return;
+    if (set.size > 0) return;
+    this.#leaves.delete(sessionId);
+    this.#pendingDetach.add(sessionId);
+    const check = () => {
+      if (!this.#pendingDetach.delete(sessionId)) return;
+      if (this.#leaves.has(sessionId)) return;
+      this.#release(sessionId);
+    };
+    (this.host.defer ?? ((run) => setTimeout(run, 0)))(check);
+  }
+
+  dispose(): void {
+    for (const sessionId of this.#leaves.keys()) this.#release(sessionId);
+    this.#leaves.clear();
+    this.#dropStore();
+  }
+
+  #release(sessionId: string): void {
+    const store = this.#store;
+    if (!store) return;
+    const attached = store.isAttached(sessionId);
+    store.disown(sessionId);
+    if (attached) void store.client.detach(sessionId).catch(() => {});
+  }
+
+  #dropStore(): void {
+    this.#stopStore?.();
+    this.#stopStore = null;
+    this.#store?.dispose();
+    this.#store = null;
+  }
+
+  #onChange(change: MuxSessionChange): void {
+    if (!change.view) {
+      if (change.previous || this.#leaves.has(change.sessionId)) {
+        this.#closeAll(change.sessionId, "close-terminal-mux-session");
+      }
+      return;
+    }
+    const explicit = this.#openAll.has(change.sessionId);
+    void this.#sync(change.view, explicit ? null : (change.previous ?? change.view));
+  }
+
+  async #sync(view: MuxSessionView, previous: MuxSessionView | null): Promise<void> {
+    const leaves = this.leavesOf(view.sessionId);
+    const plan = planLeafSync(
+      view.windows.map((window) => window.windowId),
+      leaves.map((leaf) => leaf.muxState.windowId),
+      previous ? previous.windows.map((window) => window.windowId) : null,
+    );
+    let changed = false;
+    for (const leaf of leaves) {
+      if (plan.close.includes(leaf.muxState.windowId)) {
+        leaf.close();
+        changed = true;
+      }
+    }
+    const placement = this.host.settings().rexPlacement;
+    for (const windowId of plan.open) {
+      await this.host.openLeaf(
+        { provider: view.provider, sessionId: view.sessionId, windowId },
+        placement,
+      );
+      changed = true;
+    }
+    if (changed) this.host.commitLayout("sync-terminal-mux-windows");
+    const follow =
+      previous === null ||
+      (this.host.settings().rexFollowActiveWindow &&
+        previous.activeWindowId !== view.activeWindowId);
+    if (follow && view.activeWindowId) {
+      const target = this.leavesOf(view.sessionId).find(
+        (leaf) => leaf.muxState.windowId === view.activeWindowId,
+      );
+      await target?.reveal();
+    }
+  }
+
+  #closeAll(sessionId: string, operation: string): void {
+    const leaves = this.leavesOf(sessionId);
+    if (leaves.length === 0) return;
+    for (const leaf of leaves) leaf.close();
+    this.host.commitLayout(operation);
+  }
+}
+
+function isGone(error: unknown): boolean {
+  return error instanceof Error && /unavailable|not found|closed|no such/i.test(error.message);
+}

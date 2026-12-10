@@ -17,3 +17,49 @@ export type {
 } from "./renderers/terminal-renderer";
 export { parseTerminalPluginSettings } from "./terminal-settings";
 export type { TerminalPluginSettings } from "./terminal-settings";
+export {
+  DEFAULT_TERMINAL_SETTINGS,
+} from "./terminal-settings";
+export type {
+  TerminalMuxClaimSetting,
+  TerminalMuxPlacement,
+} from "./terminal-settings";
+export type {
+  MuxClaimMode,
+  MuxCreateSessionOptions,
+  MuxDirection,
+  MuxLayer,
+  MuxNode,
+  MuxOwnership,
+  MuxPane,
+  MuxPaneKind,
+  MuxPaneNode,
+  MuxRect,
+  MuxSessionSummary,
+  MuxSessionView,
+  MuxSplitNode,
+  MuxSplitSide,
+  MuxViewChangedEvent,
+  MuxWindow,
+  TerminalMuxClient,
+} from "./mux/mux-types";
+export {
+  createFakeMuxTerminalClient,
+  FAKE_MUX_PROVIDER,
+} from "./mux/fake-mux-client";
+export type {
+  FakeMuxControl,
+  FakeMuxLayoutSpec,
+  FakeMuxSessionSpec,
+  FakeMuxTerminalClient,
+  FakeMuxWindowSpec,
+} from "./mux/fake-mux-client";
+export { MuxSessionStore } from "./mux/mux-session-store.svelte";
+export type { MuxRenderContext } from "./mux/mux-render-context";
+export { MuxWindowView } from "./mux/mux-window-view";
+export { MuxWorkspace } from "./mux/mux-workspace";
+export {
+  TERMINAL_MUX_VIEW_TYPE,
+} from "./mux/mux-view-type";
+export type { TerminalMuxViewState } from "./mux/mux-view-type";
+export { default as TerminalMuxWindow } from "./mux/mux-window.svelte";

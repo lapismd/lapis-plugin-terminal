@@ -39,6 +39,18 @@ describe("wrapGhosttyRenderer", () => {
     await renderer.mount({} as HTMLElement);
     expect(() => renderer.write(new Uint8Array([1]))).not.toThrow();
   });
+
+  it("focuses on mount unless a mux pane opts out", async () => {
+    let focused = 0;
+    const terminal = { ...createTerminal([]), focus: () => void (focused += 1) };
+    await wrapGhosttyRenderer(terminal, { fit() {}, dispose() {} }).mount({} as HTMLElement);
+    expect(focused).toBe(1);
+    await wrapGhosttyRenderer(terminal, { fit() {}, dispose() {} }).mount(
+      {} as HTMLElement,
+      { focus: false },
+    );
+    expect(focused).toBe(1);
+  });
 });
 
 describe("terminal mount focus ownership", () => {

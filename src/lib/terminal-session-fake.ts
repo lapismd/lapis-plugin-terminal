@@ -1,3 +1,5 @@
+import type { TerminalMuxClient } from "./mux/mux-types";
+
 export type TerminalSessionSummary = {
   sessionId: string;
   status?: string;
@@ -18,6 +20,11 @@ export type TerminalSessionClient = {
   stop(sessionId: string): Promise<void>;
   onOutput(listener: (sessionId: string, bytes: Uint8Array) => void): () => void;
   onExit(listener: (sessionId: string, code: number | null) => void): () => void;
+  /**
+   * Optional provider-neutral multiplexer (LPT-019). Mux panes reuse
+   * `write`, `resize`, `onOutput`, and `onExit`, keyed by `MuxPane.streamId`.
+   */
+  mux?: TerminalMuxClient;
 };
 
 export function createFakeTerminalSessionClient(): TerminalSessionClient {
