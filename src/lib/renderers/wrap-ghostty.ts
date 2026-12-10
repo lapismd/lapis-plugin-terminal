@@ -43,10 +43,12 @@ export function wrapGhosttyRenderer(
 
   return {
     kind: "ghostty",
-    mount(element) {
+    mount(element, options) {
       if (disposed) throw new Error("ghostty renderer is disposed");
       applyHostTheme(element, terminal, false);
       terminal.loadAddon(fit as never);
+      const keepFocus = options?.focus === false;
+      const previousFocus = keepFocus ? activeElementOf(element) : null;
       terminal.open(element);
       opened = true;
       subscriptions.push(
@@ -63,6 +65,16 @@ export function wrapGhosttyRenderer(
         observeHostTheme(element, terminal),
       );
       fit.fit();
+      if (keepFocus) {
+        // Ghostty open() focuses now and again on the next task. Hand focus
+        // back so a background mux pane does not take it from the active one.
+        restoreFocus(element, previousFocus);
+        const timer = setTimeout(() => {
+          if (!disposed) restoreFocus(element, previousFocus);
+        }, 0);
+        subscriptions.push(() => clearTimeout(timer));
+        return;
+      }
       const active = element.ownerDocument?.activeElement;
       if (
         !active ||
@@ -102,6 +114,20 @@ export function wrapGhosttyRenderer(
       return () => resizeListeners.delete(listener);
     },
   };
+}
+
+function activeElementOf(element: HTMLElement): Element | null {
+  return element.ownerDocument?.activeElement ?? null;
+}
+
+function restoreFocus(element: HTMLElement, previous: Element | null): void {
+  const active = activeElementOf(element);
+  if (!active || typeof element.contains !== "function" || !element.contains(active)) return;
+  if (previous && previous !== active && "focus" in previous && previous.isConnected) {
+    (previous as HTMLElement).focus();
+    return;
+  }
+  if ("blur" in active) (active as HTMLElement).blur();
 }
 
 function subscribe<T>(

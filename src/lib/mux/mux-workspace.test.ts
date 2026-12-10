@@ -1,0 +1,170 @@
+import { describe, expect, it, vi } from "vitest";
+import { createPlainRenderer } from "../renderers/plain-renderer";
+import { DEFAULT_TERMINAL_SETTINGS, type TerminalPluginSettings } from "../terminal-settings";
+import { createFakeMuxTerminalClient } from "./fake-mux-client";
+import type { TerminalMuxViewState } from "./mux-view-type";
+import { MuxWorkspace, type MuxWindowLeaf } from "./mux-workspace";
+
+const flush = async () => {
+  for (let index = 0; index < 5; index += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+};
+
+function setup(settings: Partial<TerminalPluginSettings> = {}) {
+  const fake = createFakeMuxTerminalClient();
+  fake.control.seedSession({
+    sessionId: "s",
+    label: "work",
+    windows: [
+      { label: "one", layout: "a" },
+      { label: "two", layout: "b" },
+    ],
+    activeWindow: 1,
+  });
+  const opened: Array<{ state: TerminalMuxViewState; placement: string }> = [];
+  const revealed: string[] = [];
+  const commits: string[] = [];
+  const deferred: Array<() => void> = [];
+  const leaves: MuxWindowLeaf[] = [];
+  let workspace!: MuxWorkspace;
+  const makeLeaf = (state: TerminalMuxViewState): MuxWindowLeaf => {
+    const leaf: MuxWindowLeaf = {
+      muxState: state,
+      close: vi.fn(() => {
+        leaves.splice(leaves.indexOf(leaf), 1);
+        workspace.unregister(leaf);
+      }),
+      reveal: vi.fn(async () => {
+        revealed.push(state.windowId);
+      }),
+    };
+    leaves.push(leaf);
+    workspace.register(leaf);
+    return leaf;
+  };
+  workspace = new MuxWorkspace({
+    sessions: () => fake.client,
+    settings: () => ({ ...DEFAULT_TERMINAL_SETTINGS, ...settings }),
+    createRenderer: async () => createPlainRenderer(),
+    openLeaf: async (state, placement) => {
+      opened.push({ state, placement });
+      makeLeaf(state);
+    },
+    commitLayout: (operation) => commits.push(operation),
+    defer: (run) => deferred.push(run),
+  });
+  const windowIds = () => fake.control.snapshot("s").windows.map((window) => window.windowId);
+  const runDeferred = () => deferred.splice(0).forEach((run) => run());
+  return { ...fake, workspace, opened, revealed, commits, leaves, makeLeaf, windowIds, runDeferred };
+}
+
+describe("mux workspace leaf lifecycle (LPT-023, LPT-026)", () => {
+  it("opens one leaf per window in provider order and reveals the active one", async () => {
+    const { workspace, opened, revealed, commits, windowIds } = setup();
+    await workspace.attachSession("s");
+    await flush();
+    expect(opened.map((entry) => entry.state.windowId)).toEqual(windowIds());
+    expect(opened.every((entry) => entry.placement === "bottom")).toBe(true);
+    expect(opened[0]!.state).toEqual({ provider: "fake-mux", sessionId: "s", windowId: windowIds()[0] });
+    expect(revealed).toEqual([windowIds()[1]]);
+    expect(commits).toContain("sync-terminal-mux-windows");
+  });
+
+  it("uses the main-area placement setting", async () => {
+    const { workspace, opened } = setup({ rexPlacement: "main" });
+    await workspace.attachSession("s");
+    await flush();
+    expect(opened.map((entry) => entry.placement)).toEqual(["main", "main"]);
+  });
+
+  it("opens and closes leaves when the provider adds or removes windows", async () => {
+    const { workspace, mux, leaves, windowIds } = setup();
+    await workspace.attachSession("s");
+    await flush();
+    const { windowId } = await mux.newWindow({ sessionId: "s" });
+    await flush();
+    expect(leaves.map((leaf) => leaf.muxState.windowId)).toEqual(windowIds());
+    expect(windowIds()).toContain(windowId);
+    await mux.closeWindow({ sessionId: "s", windowId: windowIds()[0]! });
+    await flush();
+    expect(leaves.map((leaf) => leaf.muxState.windowId)).toEqual(windowIds());
+  });
+
+  it("does not reopen a leaf the user closed while its window lives", async () => {
+    const { workspace, control, leaves } = setup();
+    await workspace.attachSession("s");
+    await flush();
+    leaves[0]!.close();
+    control.mutate("s", (view) => {
+      view.windows[1]!.label = "renamed";
+    });
+    await flush();
+    expect(leaves).toHaveLength(1);
+  });
+
+  it("follows the active window only when the setting allows it", async () => {
+    for (const follow of [false, true]) {
+      const { workspace, control, revealed, windowIds } = setup({ rexFollowActiveWindow: follow });
+      await workspace.attachSession("s");
+      await flush();
+      revealed.length = 0;
+      control.mutate("s", (view) => {
+        view.activeWindowId = view.windows[0]!.windowId;
+      });
+      await flush();
+      expect(revealed).toEqual(follow ? [windowIds()[0]] : []);
+    }
+  });
+
+  it("detaches and disowns after the last leaf closes, without destroying state", async () => {
+    const { workspace, control, leaves, runDeferred } = setup();
+    await workspace.attachSession("s");
+    await flush();
+    for (const leaf of [...leaves]) leaf.close();
+    expect(control.calls.some((call) => call.method === "detach")).toBe(false);
+    runDeferred();
+    await flush();
+    const methods = control.calls.map((call) => call.method);
+    expect(methods).toContain("detach");
+    expect(methods).not.toContain("closeWindow");
+    expect(methods).not.toContain("closePane");
+    expect(workspace.store()?.isAttached("s")).toBe(false);
+    expect(control.snapshot("s").windows).toHaveLength(2);
+  });
+
+  it("keeps the session attached when a leaf moves (unload then load)", async () => {
+    const { workspace, control, leaves, makeLeaf, runDeferred } = setup();
+    await workspace.attachSession("s");
+    await flush();
+    const [first, second] = [...leaves];
+    first!.close();
+    second!.close();
+    makeLeaf(second!.muxState);
+    runDeferred();
+    await flush();
+    expect(control.calls.some((call) => call.method === "detach")).toBe(false);
+  });
+
+  it("closes restored leaves whose window or session no longer exists", async () => {
+    const { workspace, control, leaves, makeLeaf, windowIds, commits } = setup();
+    makeLeaf({ provider: "fake-mux", sessionId: "s", windowId: windowIds()[0]! });
+    makeLeaf({ provider: "fake-mux", sessionId: "s", windowId: "window-gone" });
+    await flush();
+    expect(leaves.map((leaf) => leaf.muxState.windowId)).toEqual([windowIds()[0]]);
+    // Restore never opens windows the layout did not have.
+    expect(control.calls.filter((call) => call.method === "attach")).toHaveLength(1);
+    makeLeaf({ provider: "fake-mux", sessionId: "missing", windowId: "w" });
+    await flush();
+    expect(leaves.map((leaf) => leaf.muxState.sessionId)).toEqual(["s"]);
+    expect(commits.length).toBeGreaterThan(0);
+  });
+
+  it("closes every leaf when the provider closes the session", async () => {
+    const { workspace, control, leaves } = setup();
+    await workspace.attachSession("s");
+    await flush();
+    control.closeSession("s");
+    expect(leaves).toHaveLength(0);
+  });
+});

@@ -1,10 +1,15 @@
 import { TerminalActivation } from "./terminal-activation";
 import {
   Plugin,
+  promptConfirm,
   type App,
   type PluginManifest,
   WorkspaceLeaf,
 } from "@lapis-notes/api";
+import { registerMuxCommands } from "./mux/mux-commands";
+import { TERMINAL_MUX_VIEW_TYPE, type TerminalMuxViewState } from "./mux/mux-view-type";
+import { MuxWindowView } from "./mux/mux-window-view";
+import { MuxWorkspace } from "./mux/mux-workspace";
 import { registerTerminalSettings } from "./register-terminal-settings";
 import {
   createGhosttyRenderer,
@@ -21,6 +26,7 @@ import {
 } from "./terminal-session-client";
 import {
   createTerminalSettingsStore,
+  type TerminalMuxPlacement,
   type TerminalPluginSettings,
 } from "./terminal-settings";
 import { terminalToReveal } from "./terminal-open";
@@ -44,6 +50,18 @@ export class TerminalPlugin extends Plugin {
   #hostListeners = new Set<() => void>();
   #hostGeneration = 0;
   #nextTerminalNumber = 1;
+  readonly mux: MuxWorkspace = new MuxWorkspace({
+    sessions: () => this.#sessions,
+    settings: () => this.getSettings(),
+    createRenderer: () => this.createRenderer(),
+    openLeaf: async (state, placement) => {
+      await this.openMuxLeaf(state, placement);
+    },
+    commitLayout: (operation) =>
+      this.app.workspace.requestSaveLayout({ source: "api", operation }),
+    confirm: ({ document, ...options }) =>
+      promptConfirm(document, { ...options, confirmVariant: "destructive" }),
+  });
 
   constructor(
     app: App,
@@ -92,8 +110,9 @@ export class TerminalPlugin extends Plugin {
     return this.#rendererFactory();
   }
 
-  useFakeSessions(): void {
-    this.#sessions = createFakeTerminalSessionClient();
+  useFakeSessions(sessions: TerminalSessionClient = createFakeTerminalSessionClient()): void {
+    this.#sessions = sessions;
+    this.refreshHostSessions();
   }
 
   useTestRenderer(factory: TerminalRendererFactory): void {
@@ -120,6 +139,13 @@ export class TerminalPlugin extends Plugin {
       name: "New Terminal",
       callback: () => void this.createTerminal(),
     });
+    this.registerView(
+      TERMINAL_MUX_VIEW_TYPE,
+      (leaf: WorkspaceLeaf) => new MuxWindowView(leaf, this),
+      { kind: "internal" },
+    );
+    registerMuxCommands(this);
+    this.register(() => this.mux.dispose());
     this.addRibbonIcon("square-terminal", "Open Terminal", () => {
       void this.openTerminal();
     });
@@ -165,6 +191,23 @@ export class TerminalPlugin extends Plugin {
   async createTerminal(): Promise<WorkspaceLeaf> {
     const leaf = await this.newTerminalLeaf();
     await this.app.workspace.revealLeaf(leaf);
+    return leaf;
+  }
+
+  /** Open one `terminal-mux` leaf for a provider window (LPT-023). */
+  async openMuxLeaf(
+    state: TerminalMuxViewState,
+    placement: TerminalMuxPlacement,
+  ): Promise<WorkspaceLeaf> {
+    const leaf =
+      placement === "main"
+        ? this.app.workspace.getLeaf("tab")
+        : this.app.workspace.getBottomLeaf();
+    await leaf.setViewState({
+      type: TERMINAL_MUX_VIEW_TYPE,
+      state: { ...state },
+      active: false,
+    });
     return leaf;
   }
 

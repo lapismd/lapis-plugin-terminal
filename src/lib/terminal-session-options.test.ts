@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resolveTerminalCreateOptions, resolveVaultWorkspace } from "./terminal-session-options";
+import { DEFAULT_TERMINAL_SETTINGS } from "./terminal-settings";
 
 describe("resolveTerminalCreateOptions", () => {
   it("sends settings and the desktop vault path", () => {
@@ -9,7 +10,7 @@ describe("resolveTerminalCreateOptions", () => {
     expect(resolveVaultWorkspace(app)).toBe("/Users/ada/vault");
     expect(
       resolveTerminalCreateOptions(
-        { shell: "/bin/zsh", cwd: "notes" },
+        { ...DEFAULT_TERMINAL_SETTINGS, shell: "/bin/zsh", cwd: "notes" },
         app,
       ),
     ).toEqual({
@@ -23,7 +24,7 @@ describe("resolveTerminalCreateOptions", () => {
 
   it("omits empty optional paths", () => {
     expect(
-      resolveTerminalCreateOptions({ shell: "", cwd: "" }),
+      resolveTerminalCreateOptions(DEFAULT_TERMINAL_SETTINGS),
     ).toEqual({
       cols: 80,
       rows: 24,

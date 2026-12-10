@@ -2,13 +2,22 @@ import type { Plugin } from "@lapis-notes/api";
 import { getWorkspaceHostBinding } from "@lapis-notes/api/workspace-host";
 import type { TerminalPlugin } from "./terminal-plugin";
 import {
+  parseTerminalPluginSettings,
   TERMINAL_CWD_SETTING_ID,
+  TERMINAL_MUX_CLAIM_MODES,
+  TERMINAL_MUX_PLACEMENTS,
+  TERMINAL_REX_CLAIM_SETTING_ID,
+  TERMINAL_REX_FOLLOW_SETTING_ID,
+  TERMINAL_REX_PLACEMENT_SETTING_ID,
   TERMINAL_SHELL_SETTING_ID,
 } from "./terminal-settings";
 
 const SETTING_IDS = new Set([
   TERMINAL_SHELL_SETTING_ID,
   TERMINAL_CWD_SETTING_ID,
+  TERMINAL_REX_PLACEMENT_SETTING_ID,
+  TERMINAL_REX_FOLLOW_SETTING_ID,
+  TERMINAL_REX_CLAIM_SETTING_ID,
 ]);
 
 export function registerTerminalSettings(plugin: TerminalPlugin & Plugin): void {
@@ -27,7 +36,7 @@ export function registerTerminalSettings(plugin: TerminalPlugin & Plugin): void 
     controller.registerSettingsSection({
       id: "terminal",
       title: "Terminal",
-      description: "Interactive shell start directory and shell binary.",
+      description: "Interactive shell start directory, shell binary, and Rex windows.",
       icon: "square-terminal",
       order: 45,
       navigationGroupId: "core-plugins",
@@ -51,19 +60,59 @@ export function registerTerminalSettings(plugin: TerminalPlugin & Plugin): void 
           default: "",
           placeholder: "notes",
         },
+        {
+          id: TERMINAL_REX_PLACEMENT_SETTING_ID,
+          type: "enum" as const,
+          options: [
+            { value: TERMINAL_MUX_PLACEMENTS[0], label: "Bottom panel" },
+            { value: TERMINAL_MUX_PLACEMENTS[1], label: "Main area" },
+          ],
+          title: "Rex window placement",
+          description:
+            "Where attached Rex windows open. Each Rex window gets its own tab.",
+          default: "bottom",
+        },
+        {
+          id: TERMINAL_REX_FOLLOW_SETTING_ID,
+          type: "boolean" as const,
+          title: "Follow the active Rex window",
+          description:
+            "Reveal the tab of the window Rex marks active, including changes made in other Rex clients.",
+          default: false,
+        },
+        {
+          id: TERMINAL_REX_CLAIM_SETTING_ID,
+          type: "enum" as const,
+          options: [
+            { value: TERMINAL_MUX_CLAIM_MODES[0], label: "Ask with Take control" },
+            { value: TERMINAL_MUX_CLAIM_MODES[1], label: "Take control on focus" },
+          ],
+          title: "Rex pane control",
+          description:
+            "How Lapis takes size control of a pane that another Rex client controls.",
+          default: "manual",
+        },
       ],
     }),
   );
   controller.settings.update(TERMINAL_SHELL_SETTING_ID, settings.shell);
   controller.settings.update(TERMINAL_CWD_SETTING_ID, settings.cwd);
+  controller.settings.update(TERMINAL_REX_PLACEMENT_SETTING_ID, settings.rexPlacement);
+  controller.settings.update(TERMINAL_REX_FOLLOW_SETTING_ID, settings.rexFollowActiveWindow);
+  controller.settings.update(TERMINAL_REX_CLAIM_SETTING_ID, settings.rexClaimMode);
 
   const changeRef = controller.settings.on("change", (event) => {
     if (typeof event.id !== "string" || !SETTING_IDS.has(event.id)) return;
     const values = controller.settings.getSnapshot().values;
-    void plugin.updateSettings({
-      shell: String(values[TERMINAL_SHELL_SETTING_ID] ?? ""),
-      cwd: String(values[TERMINAL_CWD_SETTING_ID] ?? ""),
-    });
+    void plugin.updateSettings(
+      parseTerminalPluginSettings({
+        [TERMINAL_SHELL_SETTING_ID]: String(values[TERMINAL_SHELL_SETTING_ID] ?? ""),
+        [TERMINAL_CWD_SETTING_ID]: String(values[TERMINAL_CWD_SETTING_ID] ?? ""),
+        [TERMINAL_REX_PLACEMENT_SETTING_ID]: values[TERMINAL_REX_PLACEMENT_SETTING_ID],
+        [TERMINAL_REX_FOLLOW_SETTING_ID]: values[TERMINAL_REX_FOLLOW_SETTING_ID],
+        [TERMINAL_REX_CLAIM_SETTING_ID]: values[TERMINAL_REX_CLAIM_SETTING_ID],
+      }),
+    );
   });
   plugin.register(() => controller.settings.offref(changeRef));
 }

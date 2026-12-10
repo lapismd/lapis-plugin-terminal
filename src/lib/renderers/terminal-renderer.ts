@@ -7,7 +7,8 @@ export type TerminalRendererSize = {
 
 export type TerminalRenderer = {
   readonly kind: TerminalRendererKind;
-  mount(element: HTMLElement): Promise<void> | void;
+  /** Focuses the terminal after mounting unless `focus` is false. */
+  mount(element: HTMLElement, options?: { focus?: boolean }): Promise<void> | void;
   dispose(): void;
   write(bytes: string | Uint8Array): void;
   resize(cols: number, rows: number): void;

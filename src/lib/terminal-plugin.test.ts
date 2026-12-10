@@ -108,3 +108,70 @@ describe("TerminalPlugin contracts", () => {
     expect(view).toContain("square-terminal");
   });
 });
+
+describe("terminal multiplexer contracts", () => {
+  const muxSource = (name: string) => readFileSync(resolve(sourceRoot, "mux", name), "utf8");
+
+  it("LPT-020 keeps the plugin provider-neutral", () => {
+    const files = [
+      "mux-types.ts",
+      "mux-layout.ts",
+      "mux-session-store.svelte.ts",
+      "mux-workspace.ts",
+      "mux-window-view.ts",
+      "mux-commands.ts",
+      "mux-window.svelte",
+      "mux-split.svelte",
+      "mux-pane.svelte",
+      "mux-pane-stream.ts",
+    ];
+    for (const file of files) {
+      const source = muxSource(file);
+      expect(source, file).not.toMatch(/from\s+["'][^"']*(?:terminal-host|rex-client)/u);
+      expect(source, file).not.toMatch(/\bRex[A-Z]\w*/u);
+    }
+    const fake = readFileSync(resolve(sourceRoot, "terminal-session-fake.ts"), "utf8");
+    expect(fake).toContain("mux?: TerminalMuxClient");
+    const index = readFileSync(resolve(sourceRoot, "index.ts"), "utf8");
+    expect(index).toContain("TerminalMuxClient");
+    expect(index).toContain("MuxSessionView");
+  });
+
+  it("LPT-021 registers terminal-mux with provider, session, and window state", () => {
+    const plugin = readFileSync(resolve(sourceRoot, "terminal-plugin.ts"), "utf8");
+    const viewType = muxSource("mux-view-type.ts");
+    expect(viewType).toContain('TERMINAL_MUX_VIEW_TYPE = "terminal-mux"');
+    expect(viewType).toContain("provider, sessionId, windowId");
+    expect(plugin).toContain("TERMINAL_MUX_VIEW_TYPE");
+    expect(plugin).toContain("new MuxWindowView(leaf, this)");
+  });
+
+  it("LPT-022 registers every rex command", () => {
+    const commands = muxSource("mux-commands.ts");
+    for (const id of [
+      "rex-attach-session",
+      "rex-new-session",
+      "rex-split-right",
+      "rex-split-down",
+      "rex-close-pane",
+      "rex-new-window",
+      "rex-close-window",
+      "rex-zoom-pane",
+    ]) {
+      expect(commands).toContain(`id: "${id}"`);
+    }
+    expect(commands).toContain("MuxSessionPicker");
+    expect(commands).toContain("listSessions");
+    expect(commands).toContain("promptConfirm");
+  });
+
+  it("LPT-026 closes leaves without provider destroy commands", () => {
+    const view = muxSource("mux-window-view.ts");
+    const workspace = muxSource("mux-workspace.ts");
+    const close = view.slice(view.indexOf("  close(): void"), view.indexOf("  async reveal"));
+    expect(close).toContain("this.leaf.detach()");
+    expect(close).not.toMatch(/closeWindow|closePane|stop\(/u);
+    expect(workspace).toContain("client.detach(sessionId)");
+    expect(workspace).not.toMatch(/closeWindow|closePane/u);
+  });
+});
