@@ -147,4 +147,20 @@ describe("fake mux client (LPT-020)", () => {
     expect(window.layers[1]!.minimized).toBe(false);
     expect(window.focusedPaneId).toBe(right);
   });
+
+  it("moves a pane beside another pane (LPT-031)", async () => {
+    const { mux, control } = seeded();
+    const left = control.paneIdByLabel("s", "left");
+    const right = control.paneIdByLabel("s", "right");
+    await mux.movePane!({ sessionId: "s", paneId: left, targetPaneId: right, direction: "column", side: "after" });
+    const root = control.snapshot("s").windows[0]!.layers[0]!.root as MuxSplitNode;
+    expect(root.type).toBe("split");
+    expect(root.direction).toBe("column");
+    expect(paneIds(root)).toEqual([right, left]);
+    expect(control.snapshot("s").windows[0]!.focusedPaneId).toBe(left);
+    await expect(
+      mux.movePane!({ sessionId: "s", paneId: left, targetPaneId: left, direction: "row", side: "after" }),
+    ).rejects.toThrow(/cannot move/);
+  });
 });
+

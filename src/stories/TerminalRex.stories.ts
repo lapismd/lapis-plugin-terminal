@@ -187,6 +187,42 @@ export const PaneControls: Story = {
   },
 };
 
+export const PaneMove: Story = {
+  args: { scenario: "two-way" },
+  play: async ({ canvasElement }) => {
+    const canvas = await panes(canvasElement, 2, 2);
+    const editor = canvas.getByRole("group", { name: "editor" });
+    const server = canvas.getByRole("group", { name: "server" });
+    const grip = within(editor).getByTestId("mux-pane-grip");
+    expect(grip).toHaveAttribute("data-mux-move-handle");
+
+    // Dragging the title chip highlights the drop edge, like Lapis tab drops.
+    const from = grip.getBoundingClientRect();
+    const start = { clientX: from.left + 8, clientY: from.top + 8, pointerId: 1, button: 0 };
+    grip.dispatchEvent(new PointerEvent("pointerdown", { ...start, bubbles: true }));
+    const target = server.getBoundingClientRect();
+    const bottom = {
+      ...start,
+      clientX: target.left + target.width / 2,
+      clientY: target.bottom - 10,
+      bubbles: true,
+    };
+    grip.dispatchEvent(new PointerEvent("pointermove", bottom));
+    const overlay = await canvas.findByTestId("mux-drop-target");
+    expect(overlay).toHaveAttribute("data-target-pane", server.dataset.paneId!);
+    expect(overlay).toHaveAttribute("data-direction", "column");
+    expect(overlay).toHaveAttribute("data-side", "after");
+
+    grip.dispatchEvent(new PointerEvent("pointerup", bottom));
+    await waitFor(() => {
+      const root = rootSplit(canvasElement);
+      expect(root.direction).toBe("column");
+      expect(control(canvasElement).snapshot(MUX_STORY_SESSION).panes[(root.after as { paneId: string }).paneId]?.label).toBe("editor");
+    });
+    expect(canvas.queryByTestId("mux-drop-target")).toBeNull();
+  },
+};
+
 export const MinimizedLayer: Story = {
   args: { scenario: "minimized" },
   play: async ({ canvasElement }) => {

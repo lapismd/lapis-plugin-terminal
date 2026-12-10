@@ -480,6 +480,42 @@ export function createFakeMuxTerminalClient(
       layer.bounds = { ...request.bounds };
       commit(view);
     },
+    async movePane(request) {
+      await record("movePane", request);
+      const view = requireSession(request.sessionId);
+      const window = findWindowOfPane(view, request.paneId);
+      if (!window || request.paneId === request.targetPaneId) {
+        throw new Error(`Pane ${request.paneId} cannot move there`);
+      }
+      if (findWindowOfPane(view, request.targetPaneId) !== window) {
+        throw new Error(`Pane ${request.targetPaneId} is not in the same window`);
+      }
+      let layers = window.layers.flatMap((layer) => {
+        if (!containsPane(layer.root, request.paneId)) return [layer];
+        const root = removePane(layer.root, request.paneId);
+        if (root) return [{ ...layer, root }];
+        if (!layer.floating) throw new Error("The last tiled pane cannot move into a floating layer");
+        return [];
+      });
+      layers = layers.map((layer) =>
+        containsPane(layer.root, request.targetPaneId)
+          ? {
+              ...layer,
+              root: insertSplit(layer.root, {
+                anchorPaneId: request.targetPaneId,
+                newPaneId: request.paneId,
+                splitId: nextId("split"),
+                direction: request.direction,
+                side: request.side,
+              }),
+            }
+          : layer,
+      );
+      window.layers = layers;
+      window.focusedPaneId = request.paneId;
+      window.zoomedPaneId = null;
+      commit(view);
+    },
     async minimizeLayer(request) {
       await record("minimizeLayer", request);
       const view = requireSession(request.sessionId);

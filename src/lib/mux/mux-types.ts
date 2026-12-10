@@ -174,6 +174,18 @@ export type TerminalMuxClient = {
   }): Promise<void>;
   /** Optional. Move or resize a floating layer to `bounds` (window fractions). */
   moveLayer?(request: { sessionId: string; layerId: string; bounds: MuxRect }): Promise<void>;
+  /**
+   * Optional. Move a pane beside `targetPaneId`, splitting the target in
+   * `direction` with the moved pane on `side`. A floating pane moved onto a
+   * tiled pane becomes tiled.
+   */
+  movePane?(request: {
+    sessionId: string;
+    paneId: string;
+    targetPaneId: string;
+    direction: MuxDirection;
+    side: MuxSplitSide;
+  }): Promise<void>;
   /** Optional. Minimize a floating layer to a chip, or restore it. */
   minimizeLayer?(request: { sessionId: string; layerId: string; minimized: boolean }): Promise<void>;
 };

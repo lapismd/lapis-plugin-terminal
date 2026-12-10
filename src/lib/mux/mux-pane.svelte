@@ -46,6 +46,11 @@
     );
     return layer?.layerId ?? null;
   });
+  let canMove = $derived.by(() => {
+    if (readOnly || zoomed || !context.store.client.movePane) return false;
+    const window = paneWindow();
+    return window ? windowPaneIds(window).length > 1 : false;
+  });
   let canMinimize = $derived(
     Boolean(floatingLayerId) && Boolean(context.store.client.minimizeLayer),
   );
@@ -194,8 +199,18 @@
     data-testid="mux-pane-header"
     data-mux-drag-handle={floating && context.store.client.moveLayer ? "" : undefined}
   >
-    <WorkspaceIcon name="terminal" />
-    <span class="mux-pane-title" data-testid="mux-pane-title">{title}</span>
+    <span
+      class={["mux-pane-grip", { "mux-pane-grip--movable": canMove }]}
+      data-testid="mux-pane-grip"
+      data-mux-move-handle={canMove ? "" : undefined}
+      title={canMove ? "Drag to move pane" : undefined}
+    >
+      <span class="mux-pane-grip-icon mux-pane-grip-icon--idle"><WorkspaceIcon name="terminal" /></span>
+      {#if canMove}
+        <span class="mux-pane-grip-icon mux-pane-grip-icon--move"><WorkspaceIcon name="move" /></span>
+      {/if}
+      <span class="mux-pane-title" data-testid="mux-pane-title">{title}</span>
+    </span>
     {#if !readOnly}
       <div class="mux-pane-actions" role="toolbar" aria-label={`${title} actions`}>
         {#if !zoomed}
@@ -310,8 +325,49 @@
     cursor: grab;
   }
 
+  /* Title chip; on a movable pane it is the drag handle (LPT-031). */
+  .mux-pane-grip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    max-width: 100%;
+    margin-left: -0.375rem;
+    margin-right: auto;
+    padding: 0.1875rem 0.5rem 0.1875rem 0.375rem;
+    border-radius: 999px;
+    transition: background-color 120ms ease;
+  }
+
+  .mux-pane-grip-icon {
+    display: inline-flex;
+  }
+
+  .mux-pane-grip-icon--move {
+    display: none;
+  }
+
+  .mux-pane-grip--movable {
+    cursor: grab;
+  }
+
+  .mux-pane-grip--movable:hover {
+    background: var(--ui-workspace-muted, rgb(0 0 0 / 0.05));
+  }
+
+  .mux-pane-grip--movable:hover .mux-pane-grip-icon--idle {
+    display: none;
+  }
+
+  .mux-pane-grip--movable:hover .mux-pane-grip-icon--move {
+    display: inline-flex;
+  }
+
+  :global(.mux-window-body--moving) .mux-pane-grip--movable {
+    cursor: grabbing;
+  }
+
   .mux-pane-title {
-    flex: 1;
     min-width: 0;
     overflow: hidden;
     font-weight: 500;

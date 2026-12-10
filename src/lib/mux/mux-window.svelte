@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as Empty from "@lapismd/design-core/shadcn/empty";
+  import { resolveWorkspaceDropOverlay } from "@lapismd/design-core/workspace/drop-overlay";
   import { WorkspaceIcon } from "@lapismd/design-core/workspace/icon";
   import MuxPaneView from "./mux-pane.svelte";
   import MuxSplit from "./mux-split.svelte";
@@ -13,7 +14,22 @@
     moveBounds,
   } from "./mux-layout";
   import { MUX_UNAVAILABLE_REASON, type MuxRenderContext } from "./mux-render-context";
-  import type { MuxLayer, MuxRect } from "./mux-types";
+  import type { MuxDirection, MuxLayer, MuxRect, MuxSplitSide } from "./mux-types";
+
+  type PaneDrop = {
+    paneId: string;
+    direction: MuxDirection;
+    side: MuxSplitSide;
+    frame: { left: number; top: number; width: number; height: number };
+    style: string;
+  };
+
+  const DROP_EDGES: Record<string, { direction: MuxDirection; side: MuxSplitSide }> = {
+    left: { direction: "row", side: "before" },
+    right: { direction: "row", side: "after" },
+    top: { direction: "column", side: "before" },
+    bottom: { direction: "column", side: "after" },
+  };
 
   let {
     context,
@@ -54,11 +70,86 @@
     return fractionStyle(dragBounds[layer.layerId] ?? layer.bounds ?? FULL_WINDOW_RECT);
   }
 
+  /** The pane being moved by its title chip, and where it would land. */
+  let moving = $state<string | null>(null);
+  let drop = $state<PaneDrop | null>(null);
+
+  function dropAt(x: number, y: number, sourceId: string): PaneDrop | null {
+    if (!body) return null;
+    const doc = body.ownerDocument;
+    for (const element of doc.elementsFromPoint(x, y)) {
+      const target = element.closest<HTMLElement>("[data-pane-id]");
+      if (!target || !body.contains(target)) continue;
+      const paneId = target.dataset.paneId!;
+      if (paneId === sourceId) continue;
+      const rect = target.getBoundingClientRect();
+      // Same edge zones and overlay as Lapis workspace tab drops.
+      const geometry = resolveWorkspaceDropOverlay(x, y, rect);
+      const edge = DROP_EDGES[geometry.position];
+      if (!edge) return null;
+      const box = body.getBoundingClientRect();
+      return {
+        paneId,
+        ...edge,
+        frame: {
+          left: rect.left - box.left,
+          top: rect.top - box.top,
+          width: rect.width,
+          height: rect.height,
+        },
+        style: geometry.style,
+      };
+    }
+    return null;
+  }
+
+  function startPaneMove(event: PointerEvent) {
+    const target = event.target as Element | null;
+    const handle = target?.closest<HTMLElement>("[data-mux-move-handle]");
+    const source = handle?.closest<HTMLElement>("[data-pane-id]")?.dataset.paneId;
+    const client = context?.store.client;
+    if (!handle || !source || !client?.movePane || !view || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    try {
+      handle.setPointerCapture(event.pointerId);
+    } catch {
+      // Synthetic pointers have no capture target; listeners still apply.
+    }
+    const sessionId = view.sessionId;
+    moving = source;
+    const move = (moveEvent: PointerEvent) => {
+      drop = dropAt(moveEvent.clientX, moveEvent.clientY, source);
+    };
+    const end = (endEvent: PointerEvent) => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+      const landing = endEvent.type === "pointerup" ? drop : null;
+      moving = null;
+      drop = null;
+      if (!landing) return;
+      void context!.store.command(sessionId, (mux) =>
+        mux.movePane!({
+          sessionId,
+          paneId: source,
+          targetPaneId: landing.paneId,
+          direction: landing.direction,
+          side: landing.side,
+        }),
+      );
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  }
+
   function startLayerDrag(event: PointerEvent, layer: MuxLayer) {
     const target = event.target as Element | null;
     const client = context?.store.client;
     if (!client?.moveLayer || !body || !view || event.button !== 0) return;
     if (!target?.closest("[data-mux-drag-handle]") || target.closest("button")) return;
+    if (target.closest("[data-mux-move-handle]")) return;
     event.preventDefault();
     const handle = event.currentTarget as HTMLElement;
     try {
@@ -140,7 +231,14 @@
       "This window no longer exists in the multiplexer session.",
     )}
   {:else}
-    <div class="mux-window-body" data-testid="mux-window-body" bind:this={body}>
+    <!-- Pane moves start only from a pane's title chip. -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      class={["mux-window-body", { "mux-window-body--moving": moving }]}
+      data-testid="mux-window-body"
+      bind:this={body}
+      onpointerdowncapture={startPaneMove}
+    >
       {#if zoomedPaneId}
         <div class="mux-window-zoom" data-testid="mux-window-zoom">
           <MuxPaneView
@@ -172,6 +270,21 @@
             <MuxSplit context={context!} {view} window={muxWindow} node={layer.root} floating={true} />
           </div>
         {/each}
+      {/if}
+      {#if drop}
+        <div
+          class="mux-window-drop"
+          data-testid="mux-drop-target"
+          data-target-pane={drop.paneId}
+          data-direction={drop.direction}
+          data-side={drop.side}
+          style:left={`${drop.frame.left}px`}
+          style:top={`${drop.frame.top}px`}
+          style:width={`${drop.frame.width}px`}
+          style:height={`${drop.frame.height}px`}
+        >
+          <div class="workspace-drop-overlay ui-workspace-drop-overlay" style={drop.style}></div>
+        </div>
       {/if}
     </div>
     {#if minimized.length > 0}
@@ -263,6 +376,18 @@
       0 18px 40px rgb(0 0 0 / 0.16),
       0 4px 10px rgb(0 0 0 / 0.08);
     background: var(--ui-workspace-view-background);
+  }
+
+  .mux-window-drop {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    pointer-events: none;
+  }
+
+  .mux-window-body--moving {
+    cursor: grabbing;
+    user-select: none;
   }
 
   .mux-window-minimized {
