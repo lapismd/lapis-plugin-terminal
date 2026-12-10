@@ -136,6 +136,28 @@ describe("ghostty cursor and grid ownership", () => {
     expect(terminal.options).toMatchObject({ cursorBlink: false, cursorStyle: "bar" });
   });
 
+  it("keeps an inactive terminal idle while it holds keyboard focus (LPT-033)", async () => {
+    const themes: Array<{ cursor: string; background: string }> = [];
+    const terminal = {
+      ...createTerminal([]),
+      options: {},
+      renderer: { setTheme: (theme: { cursor: string; background: string }) => void themes.push(theme) },
+    } as GhosttyTerminal;
+    const host = focusableHost();
+    const renderer = wrapGhosttyRenderer(terminal, { fit() {}, dispose() {} });
+    await renderer.mount(host.element, { focus: false });
+    await host.emit("focusin", host.inner);
+    expect(terminal.options).toMatchObject({ cursorBlink: true, cursorStyle: "block" });
+    // The provider focused another pane; keyboard focus has not moved.
+    renderer.setActive!(false);
+    expect(terminal.options).toMatchObject({ cursorBlink: false, cursorStyle: "bar" });
+    expect(themes.at(-1)!.cursor).toBe(themes.at(-1)!.background);
+    await host.emit("focusin", host.inner);
+    expect(terminal.options).toMatchObject({ cursorBlink: false });
+    renderer.setActive!(true);
+    expect(terminal.options).toMatchObject({ cursorBlink: true, cursorStyle: "block" });
+  });
+
   it("holds an imposed grid instead of fitting the element", async () => {
     const sizes: Array<[number, number]> = [];
     let fits = 0;

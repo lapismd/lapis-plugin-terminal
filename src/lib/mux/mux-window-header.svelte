@@ -22,7 +22,14 @@
     view.label && view.label !== view.sessionId ? view.label : "Untitled session",
   );
   let sessions = $state<MuxSessionSummary[] | null>(null);
-  let naming = $state(false);
+  /** The inline session-name field: a new session, or renaming this one. */
+  let naming = $state<"new" | "rename" | null>(null);
+  let canRenameSession = $derived(Boolean(context.store.client.renameSession));
+  let canRenameWindow = $derived(Boolean(context.store.client.renameWindow));
+  /** The window whose tab is being renamed inline. */
+  let renamingWindow = $state<string | null>(null);
+  let windowName = $state("");
+  let windowInput = $state<HTMLInputElement | null>(null);
   let name = $state("");
   let input = $state<HTMLInputElement | null>(null);
   let busy = $state(false);
@@ -52,12 +59,13 @@
     await createSession();
   }
 
-  async function startNaming() {
+  async function startNaming(mode: "new" | "rename" = "new") {
     pickerOpen = false;
-    name = "";
-    naming = true;
+    name = mode === "rename" && view.label !== view.sessionId ? view.label : "";
+    naming = mode;
     await tick();
     input?.focus();
+    input?.select();
   }
 
   async function createSession() {
@@ -65,19 +73,75 @@
     busy = true;
     try {
       await context.createSession?.(name);
-      naming = false;
+      naming = null;
     } finally {
       busy = false;
     }
   }
 
+  async function renameSession() {
+    if (busy) return;
+    const sessionId = view.sessionId;
+    const label = name.trim();
+    if (label === view.label) {
+      naming = null;
+      return;
+    }
+    busy = true;
+    try {
+      await context.store.command(sessionId, (client) =>
+        client.renameSession!({ sessionId, label }),
+      );
+      naming = null;
+    } finally {
+      busy = false;
+    }
+  }
+
+  function commitName() {
+    if (naming === "rename") void renameSession();
+    else void createSession();
+  }
+
   function onNameKey(event: KeyboardEvent) {
     if (event.key === "Enter") {
       event.preventDefault();
-      void createSession();
+      commitName();
     } else if (event.key === "Escape") {
       event.preventDefault();
-      naming = false;
+      naming = null;
+    }
+  }
+
+  async function startWindowRename(target: string, label: string) {
+    if (!canRenameWindow) return;
+    windowName = label;
+    renamingWindow = target;
+    await tick();
+    windowInput?.focus();
+    windowInput?.select();
+  }
+
+  function finishWindowRename(commit: boolean) {
+    const target = renamingWindow;
+    renamingWindow = null;
+    if (!commit || !target) return;
+    const label = windowName.trim();
+    const current = view.windows.find((entry) => entry.windowId === target)?.label;
+    if (label === current) return;
+    const sessionId = view.sessionId;
+    void context.store.command(sessionId, (client) =>
+      client.renameWindow!({ sessionId, windowId: target, label }),
+    );
+  }
+
+  function onWindowNameKey(event: KeyboardEvent) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      finishWindowRename(true);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      finishWindowRename(false);
     }
   }
 
@@ -127,19 +191,23 @@
 <header class="mux-window-header" data-testid="mux-window-header">
   {#if naming}
     <label class="mux-window-session mux-window-session--naming">
-      <WorkspaceIcon name="square-terminal" />
-      <span class="sr-only">New session name</span>
+      <WorkspaceIcon name="gallery-vertical-end" />
+      <span class="sr-only">{naming === "rename" ? "Session name" : "New session name"}</span>
       <input
         bind:this={input}
         bind:value={name}
         class="mux-window-session-input"
         data-testid="mux-session-name"
         placeholder="Session name"
-        aria-label="New session name"
+        aria-label={naming === "rename" ? "Session name" : "New session name"}
+        maxlength={128}
         disabled={busy}
         onkeydown={onNameKey}
         onblur={() => {
-          if (!busy) naming = false;
+          // Renaming commits on blur, like Rex; a new session needs Enter.
+          if (busy) return;
+          if (naming === "rename") void renameSession();
+          else naming = null;
         }}
       />
     </label>
@@ -154,7 +222,7 @@
             data-testid="mux-session-menu"
             aria-label={`Session ${sessionLabel}`}
           >
-            <WorkspaceIcon name="square-terminal" />
+            <WorkspaceIcon name="gallery-vertical-end" />
             <span class="mux-window-session-label" data-testid="mux-session-label">{sessionLabel}</span>
             <WorkspaceIcon name="chevron-down" />
           </button>
@@ -181,7 +249,7 @@
                     onSelect={() => attach(session.sessionId)}
                   >
                     <CommandView.ItemIcon>
-                      <WorkspaceIcon name={session.sessionId === view.sessionId ? "check" : "square-terminal"} />
+                      <WorkspaceIcon name={session.sessionId === view.sessionId ? "check" : "gallery-vertical-end"} />
                     </CommandView.ItemIcon>
                     <CommandView.ItemLabel>{text.label}</CommandView.ItemLabel>
                     <CommandView.ItemDescription>{text.windows}</CommandView.ItemDescription>
@@ -202,11 +270,22 @@
                     <CommandView.ItemLabel>Create session “{query.trim()}”</CommandView.ItemLabel>
                   </CommandView.Item>
                 {:else}
+                  {#if canRenameSession}
+                    <CommandView.Item
+                      value="rename session"
+                      forceMount
+                      data-testid="mux-session-rename"
+                      onSelect={() => void startNaming("rename")}
+                    >
+                      <CommandView.ItemIcon><WorkspaceIcon name="pencil" /></CommandView.ItemIcon>
+                      <CommandView.ItemLabel>Rename session…</CommandView.ItemLabel>
+                    </CommandView.Item>
+                  {/if}
                   <CommandView.Item
                     value="new session"
                     forceMount
                     data-testid="mux-session-new"
-                    onSelect={() => void startNaming()}
+                    onSelect={() => void startNaming("new")}
                   >
                     <CommandView.ItemIcon><WorkspaceIcon name="plus" /></CommandView.ItemIcon>
                     <CommandView.ItemLabel>New session…</CommandView.ItemLabel>
@@ -220,12 +299,35 @@
     </Popover.Root>
   {/if}
 
-  <div class="mux-window-tabs" role="tablist" aria-label={`${sessionLabel} windows`}>
+  <!-- While a tab is renamed its field replaces the tab; a tablist may only
+       own tabs, so the strip is a plain group until the rename ends. -->
+  <div
+    class="mux-window-tabs"
+    role={renamingWindow ? "group" : "tablist"}
+    aria-label={`${sessionLabel} windows`}
+  >
     {#each view.windows as window (window.windowId)}
       {@const stacked = windowPaneIds(window).length > 1}
       <div
         class={["mux-window-tab-item", { "mux-window-tab-item--active": window.windowId === windowId }]}
       >
+        {#if renamingWindow === window.windowId}
+          <label class="mux-window-tab mux-window-tab--renaming">
+            <span class={["mux-window-tab-glyph", { "mux-window-tab-glyph--stacked": stacked }]} aria-hidden="true">
+              <WorkspaceIcon name="terminal" />
+            </span>
+            <input
+              bind:this={windowInput}
+              bind:value={windowName}
+              class="mux-window-tab-input"
+              data-testid="mux-window-name"
+              aria-label="Window name"
+              maxlength={128}
+              onkeydown={onWindowNameKey}
+              onblur={() => finishWindowRename(true)}
+            />
+          </label>
+        {:else}
         <button
           type="button"
           role="tab"
@@ -234,12 +336,17 @@
           data-testid="mux-window-tab"
           data-window-id={window.windowId}
           data-stacked={stacked}
-          aria-keyshortcuts="Delete"
+          aria-keyshortcuts={canRenameWindow ? "Delete F2" : "Delete"}
+          title={canRenameWindow ? "Double-click to rename" : undefined}
           onclick={() => selectWindow(window.windowId)}
+          ondblclick={() => void startWindowRename(window.windowId, window.label)}
           onkeydown={(event) => {
             if (event.key === "Delete" || event.key === "Backspace") {
               event.preventDefault();
               void closeWindow(window.windowId, window.label);
+            } else if (event.key === "F2") {
+              event.preventDefault();
+              void startWindowRename(window.windowId, window.label);
             }
           }}
         >
@@ -259,6 +366,7 @@
         >
           <WorkspaceIcon name="x" />
         </span>
+        {/if}
       </div>
     {/each}
   </div>
@@ -282,8 +390,7 @@
     align-items: center;
     gap: 0.5rem;
     min-width: 0;
-    height: 2.5rem;
-    padding: 0 var(--mux-window-gap, 7px);
+    padding: 0.375rem var(--mux-window-gap, 7px) 0.5rem;
     background: var(--ui-workspace-muted, var(--muted, transparent));
     font-size: 0.8125rem;
     user-select: none;
@@ -292,7 +399,8 @@
 
   .mux-window-session {
     display: inline-flex;
-    flex: 0 1 auto;
+    /* Tabs shrink first; the session name keeps its room. */
+    flex: 0 0 auto;
     align-items: center;
     gap: 0.375rem;
     min-width: 0;
@@ -344,11 +452,19 @@
     font-weight: 500;
   }
 
+  /* Rex-style tab track: a grey rounded strip holding equal-width tabs that
+     shrink together as windows are added. */
   .mux-window-tabs {
     display: flex;
-    flex: 1 1 auto;
-    gap: 0.25rem;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 0.625rem;
     min-width: 0;
+    /* Breathing room before the new-window action. */
+    margin-right: 0.5rem;
+    padding: 0.1875rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ui-workspace-view-foreground, currentColor) 6%, transparent);
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -357,17 +473,35 @@
   .mux-window-tab-item {
     position: relative;
     display: inline-flex;
+    /* A fixed preferred width sizes the track; tabs shrink evenly from it. */
     flex: 0 1 auto;
     align-items: center;
-    min-width: 0;
-    max-width: 13rem;
+    width: 15rem;
+    min-width: 4.5rem;
     height: 1.875rem;
     border-radius: 999px;
     color: var(--ui-workspace-muted-foreground, currentColor);
   }
 
-  .mux-window-tab-item:hover {
-    background: color-mix(in srgb, var(--ui-workspace-view-foreground, currentColor) 7%, transparent);
+  /* Hairline dividers between inactive tabs, hidden beside the active pill. */
+  .mux-window-tab-item + .mux-window-tab-item::before {
+    content: "";
+    position: absolute;
+    top: 0.4375rem;
+    bottom: 0.4375rem;
+    /* Centred in the gap between tabs. */
+    left: calc(-0.3125rem - 0.5px);
+    width: 1px;
+    background: color-mix(in srgb, var(--ui-workspace-view-foreground, currentColor) 18%, transparent);
+  }
+
+  .mux-window-tab-item--active::before,
+  .mux-window-tab-item--active + .mux-window-tab-item::before {
+    display: none;
+  }
+
+  .mux-window-tab-item:not(.mux-window-tab-item--active):hover {
+    background: color-mix(in srgb, var(--ui-workspace-view-foreground, currentColor) 5%, transparent);
   }
 
   .mux-window-tab-item--active,
@@ -387,7 +521,7 @@
     min-width: 0;
     height: 100%;
     /* Room for the close button, so hovering never hides a short label. */
-    padding: 0 1.875rem 0 0.3125rem;
+    padding: 0 1.875rem 0 0.4375rem;
     border: 0;
     border-radius: inherit;
     background: transparent;
@@ -400,6 +534,22 @@
 
   .mux-window-tab-label {
     text-overflow: clip;
+  }
+
+  .mux-window-tab--renaming {
+    cursor: text;
+    padding-right: 0.5rem;
+  }
+
+  .mux-window-tab-input {
+    min-width: 0;
+    width: 8rem;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
   }
 
   /* The end of a long label fades instead of clipping hard. */
@@ -416,41 +566,39 @@
     justify-content: center;
     width: 1.375rem;
     height: 1.125rem;
+    box-sizing: border-box;
     border-radius: 0.3125rem;
     background: #1f2328;
-    color: #e6edf3;
+    /* A terminal prompt reads green, as in the Rex app. */
+    color: #3fb950;
     --ui-workspace-icon-size: 0.75rem;
   }
 
-  /* Several panes: two cards peek out behind the tile. */
+  /* Several panes: two shorter cards peek out to the right of the tile,
+     each edged in white like the Rex app. */
   .mux-window-tab-glyph--stacked {
-    margin-right: 0.3125rem;
+    margin-right: 0.375rem;
+    box-shadow: 0 0 0 1px #fff;
   }
 
   .mux-window-tab-glyph--stacked::before,
   .mux-window-tab-glyph--stacked::after {
     content: "";
     position: absolute;
-    top: 0.125rem;
-    bottom: 0.125rem;
-    width: 100%;
+    inset: 0;
     border-radius: inherit;
     background: #1f2328;
-    box-shadow: 0 0 0 1px var(--ui-workspace-view-background, #fff);
+    box-shadow: 0 0 0 1px #fff;
   }
 
   .mux-window-tab-glyph--stacked::before {
-    left: 0.25rem;
     z-index: -1;
-    opacity: 0.75;
+    transform: translateX(0.1875rem) scaleY(0.84);
   }
 
   .mux-window-tab-glyph--stacked::after {
-    left: 0.5rem;
-    top: 0.25rem;
-    bottom: 0.25rem;
     z-index: -2;
-    opacity: 0.5;
+    transform: translateX(0.375rem) scaleY(0.68);
   }
 
   .mux-window-tab-glyph :global(svg) {

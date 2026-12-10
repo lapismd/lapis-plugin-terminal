@@ -57,6 +57,9 @@ export function wrapGhosttyRenderer(
   /** A size another client imposes; fitting to the host is suspended. */
   let fixed: TerminalRendererSize | null = null;
   const subscriptions: Array<() => void> = [];
+  /** Cleared by setActive(false); the cursor then stays idle. */
+  let paneActive = true;
+  let refreshFocus: (() => void) | null = null;
 
   return {
     kind: "ghostty",
@@ -80,7 +83,9 @@ export function wrapGhosttyRenderer(
           if (!disposed && !fixed) fit.fit();
         }),
         observeHostTheme(element, terminal),
-        observeFocus(element, terminal),
+        observeFocus(element, terminal, () => paneActive, (apply) => {
+          refreshFocus = apply;
+        }),
       );
       if (fixed) terminal.resize(fixed.cols, fixed.rows);
       else fit.fit();
@@ -122,6 +127,11 @@ export function wrapGhosttyRenderer(
     },
     resize(cols, rows) {
       if (!disposed && opened) terminal.resize(cols, rows);
+    },
+    setActive(next) {
+      if (paneActive === next) return;
+      paneActive = next;
+      refreshFocus?.();
     },
     setFixedSize(size) {
       if (size?.cols === fixed?.cols && size?.rows === fixed?.rows) return;
@@ -209,12 +219,17 @@ function observeHostResize(
  * a steady dotted cell outline, so several visible terminals do not all
  * appear active (LPT-033).
  */
-function observeFocus(element: HTMLElement, terminal: GhosttyTerminal): () => void {
+function observeFocus(
+  element: HTMLElement,
+  terminal: GhosttyTerminal,
+  isActive: () => boolean = () => true,
+  expose?: (apply: () => void) => void,
+): () => void {
   const outline = createIdleCursor(element, terminal);
   let wasFocused: boolean | null = null;
   const apply = () => {
-    const active = element.ownerDocument?.activeElement ?? null;
-    const focused = Boolean(active && element.contains(active));
+    const current = element.ownerDocument?.activeElement ?? null;
+    const focused = isActive() && Boolean(current && element.contains(current));
     terminal.options ??= {};
     if (terminal.options.cursorBlink !== focused) terminal.options.cursorBlink = focused;
     const style = focused ? "block" : "bar";
@@ -228,6 +243,7 @@ function observeFocus(element: HTMLElement, terminal: GhosttyTerminal): () => vo
     outline.update();
   };
   const stopOutline = outline.dispose;
+  expose?.(apply);
   apply();
   if (typeof element.addEventListener !== "function") return stopOutline;
   // Focus moves inside the terminal on the same task; settle before reading.

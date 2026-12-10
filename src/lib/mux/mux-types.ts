@@ -131,6 +131,16 @@ export type TerminalMuxClient = {
   onViewChanged(listener: (event: MuxViewChangedEvent) => void): () => void;
   newWindow(request: { sessionId: string; label?: string }): Promise<{ windowId: string }>;
   closeWindow(request: { sessionId: string; windowId: string }): Promise<void>;
+  /**
+   * Optional. Rename a session. The provider trims the label; an empty label
+   * restores its default. Hosts without it hide session renaming (LPT-032).
+   */
+  renameSession?(request: { sessionId: string; label: string }): Promise<void>;
+  /**
+   * Optional. Rename a window (tab). The provider trims the label; an empty
+   * label restores its default. Hosts without it hide tab renaming (LPT-032).
+   */
+  renameWindow?(request: { sessionId: string; windowId: string; label: string }): Promise<void>;
   split(request: {
     sessionId: string;
     anchorPaneId: string;
