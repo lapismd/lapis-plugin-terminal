@@ -53,8 +53,18 @@ export const TerminalPanel: Story = {
   args: { mode: "terminal" },
   play: async ({ canvasElement }) => {
     const canvas = await ready(canvasElement);
-    await waitFor(() => expect(canvas.getByRole("button", { name: "New Terminal" })).toBeTruthy(), {
+    const newTerminal = await waitFor(() => canvas.getByRole("button", { name: "New Terminal" }), {
       timeout: 15_000,
     });
+    // LPT-033: a small inset sits above the first row, and the New Terminal
+    // button floats over the surface instead of taking a row.
+    const surface = canvas.getByTestId("terminal-surface");
+    const panel = surface.parentElement!;
+    const inset = surface.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+    expect(inset).toBeGreaterThanOrEqual(3);
+    expect(inset).toBeLessThanOrEqual(6);
+    const toolbar = newTerminal.closest<HTMLElement>(".terminal-toolbar")!;
+    expect(getComputedStyle(toolbar).position).toBe("absolute");
+    expect(toolbar.getBoundingClientRect().bottom).toBeGreaterThan(surface.getBoundingClientRect().top);
   },
 };

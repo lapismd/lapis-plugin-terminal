@@ -277,7 +277,9 @@
   .terminal-surface {
     position: relative;
     flex: 1;
-    /* Outside the measured element, so fitting is unaffected. */
+    /* Outside the measured element, so fitting is unaffected. A small top
+       inset keeps the first row off the panel's edge. */
+    margin-top: var(--terminal-surface-top-inset, 0.25rem);
     margin-left: var(--terminal-surface-inset, 0.5rem);
     min-width: 0;
     min-height: 0;
