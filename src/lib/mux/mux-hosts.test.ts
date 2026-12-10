@@ -31,7 +31,7 @@ const host = (overrides: Partial<MuxHost> = {}): MuxHost => ({
 describe("Rex host status (LPT-036)", () => {
   it("describes the server's own Rex", () => {
     const fake = createFakeMuxTerminalClient({ location: "forwarded", rexHostId: "host:7f3a9c21d4e8" });
-    expect(ownRexStatus(fake.mux).text).toBe("Through an SSH forward · host 7f3a9c21");
+    expect(ownRexStatus(fake.mux).text).toBe("Through an SSH forward");
     fake.control.setAvailable(false, "off");
     expect(ownRexStatus(fake.mux).text).toBe("Not configured. The server administrator sets it up.");
     expect(ownRexStatus(null).tone).toBe("muted");

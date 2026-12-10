@@ -49,7 +49,15 @@ function hostsControl(canvasElement: HTMLElement): FakeMuxHostsControl {
 export const Connected: Story = {
   play: async ({ canvasElement }) => {
     const dialog = await section(canvasElement);
-    await waitFor(() => expect(dialog.getByText("On this machine · host 7f3a9c21")).toBeVisible());
+    await waitFor(() => expect(dialog.getByText("On this machine")).toBeVisible());
+    await expect(dialog.getByRole("button", { name: /Copy server Rex host ID/ })).toBeVisible();
+    // The private key spans the section below its description.
+    const key = dialog.getByLabelText("Existing private key");
+    const item = key.closest<HTMLElement>('[data-setting-id="terminal.rex.importKey"]')!;
+    const info = item.querySelector(".ui-workspace-setting-item__info")!.getBoundingClientRect();
+    const box = key.getBoundingClientRect();
+    expect(box.top).toBeGreaterThanOrEqual(info.bottom);
+    expect(box.width).toBeGreaterThan(item.getBoundingClientRect().width * 0.9);
   },
 };
 

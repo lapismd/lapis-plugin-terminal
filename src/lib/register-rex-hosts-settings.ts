@@ -8,12 +8,14 @@ import type {
 // Design Core also exports a component named WorkspaceSettingField, which
 // svelte-check resolves first, so derive the field type from the section.
 type SettingField = NonNullable<PluginSettingsDefinition["section"]["fields"]>[number];
+import "./rex-hosts-settings.css";
 import { hostProblemText, hostStatus, hostStatusLabel, ownRexStatus } from "./mux/mux-hosts";
 import type { MuxHost, MuxHostTarget, TerminalMuxClient } from "./mux/mux-types";
 import type { TerminalPlugin } from "./terminal-plugin";
 
 export const REX_HOSTS_SECTION_ID = "terminal-rex-hosts";
 export const REX_SERVER_FIELD_ID = "terminal.rex.server";
+export const REX_SERVER_HOST_FIELD_ID = "terminal.rex.serverHostId";
 export const REX_HOSTS_FIELD_ID = "terminal.rex.hosts";
 export const REX_IMPORT_KEY_FIELD_ID = "terminal.rex.importKey";
 const MAX_HOSTS = 16;
@@ -108,6 +110,10 @@ export class RexHostsSettingsSource implements WorkspaceSettingsSource {
     switch (fieldId) {
       case REX_SERVER_FIELD_ID:
         return ownRexStatus(this.#client()).text;
+      case REX_SERVER_HOST_FIELD_ID: {
+        const client = this.#client();
+        return client?.available ? (client.rexHostId ?? "") : "";
+      }
       case REX_HOSTS_FIELD_ID:
         if (!this.#loaded) void this.refresh();
         return this.#rows.map((row) => ({ ...row }));
@@ -353,6 +359,15 @@ export function createRexHostsSettingsDefinition(
       presentation: "status",
       title: "Server Rex",
       description: "The server's own Rex. The server administrator sets it up.",
+    },
+    {
+      id: REX_SERVER_HOST_FIELD_ID,
+      type: "output",
+      presentation: "copyable",
+      title: "Server Rex host ID",
+      description: "Identifies the server's Rex to other Rex clients.",
+      copyLabel: "Copy server Rex host ID",
+      emptyLabel: "Not connected",
     },
   ];
   if (options.hosts) {

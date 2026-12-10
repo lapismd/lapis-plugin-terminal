@@ -8,6 +8,7 @@ import {
   REX_HOSTS_FIELD_ID,
   REX_IMPORT_KEY_FIELD_ID,
   REX_SERVER_FIELD_ID,
+  REX_SERVER_HOST_FIELD_ID,
   RexHostsSettingsSource,
   type RexHostRow,
 } from "./register-rex-hosts-settings";
@@ -56,7 +57,8 @@ describe("RexHostsSettingsSource (LPT-036)", () => {
       { hostId: "ci", label: "CI", hostname: "ci", username: "ci", fingerprint: trusted, problem: "auth_failed" },
       { hostId: "box", label: "Box", hostname: "box", username: "me", fingerprint: trusted, connected: true },
     ]);
-    expect(source.get(REX_SERVER_FIELD_ID)).toBe("On this machine · host 7f3a9c21");
+    expect(source.get(REX_SERVER_FIELD_ID)).toBe("On this machine");
+    expect(source.get(REX_SERVER_HOST_FIELD_ID)).toBe("host:7f3a9c21d4");
     expect((await rows(source)).map(({ address, status }) => [address, status])).toEqual([
       ["ops@10.0.0.12:2222", "Verify host key"],
       ["ci@ci", "Key refused"],
@@ -145,7 +147,7 @@ describe("createRexHostsSettingsDefinition (LPT-036)", () => {
     const { source } = setup();
     const ids = (hosts: boolean) =>
       createRexHostsSettingsDefinition(source, { hosts }).section.fields!.map((field) => field.id);
-    expect(ids(false)).toEqual([REX_SERVER_FIELD_ID]);
-    expect(ids(true)).toEqual([REX_SERVER_FIELD_ID, REX_HOSTS_FIELD_ID, REX_IMPORT_KEY_FIELD_ID]);
+    expect(ids(false)).toEqual([REX_SERVER_FIELD_ID, REX_SERVER_HOST_FIELD_ID]);
+    expect(ids(true)).toEqual([REX_SERVER_FIELD_ID, REX_SERVER_HOST_FIELD_ID, REX_HOSTS_FIELD_ID, REX_IMPORT_KEY_FIELD_ID]);
   });
 });

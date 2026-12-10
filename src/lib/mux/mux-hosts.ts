@@ -34,9 +34,11 @@ export function ownRexStatus(client: TerminalMuxClient | null): MuxStatusLine {
   if (!client || !client.available) {
     return { tone: "muted", text: "Not configured. The server administrator sets it up." };
   }
-  const where = client.location === "forwarded" ? "Through an SSH forward" : "On this machine";
-  const id = shortRexHostId(client.rexHostId);
-  return { tone: "ok", text: id ? `${where} · host ${id}` : where };
+  // The host ID has its own copyable setting, so it is not repeated here.
+  return {
+    tone: "ok",
+    text: client.location === "forwarded" ? "Through an SSH forward" : "On this machine",
+  };
 }
 
 export function hostStatus(host: MuxHost): MuxStatusLine {
