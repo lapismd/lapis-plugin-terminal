@@ -131,4 +131,20 @@ describe("fake mux client (LPT-020)", () => {
     await fake.mux.openStream!({ sessionId: "s", paneId: one });
     expect(output).toEqual(["\u001b[32mone\u001b[0m"]);
   });
+
+  it("minimizes and restores a floating layer (LPT-031)", async () => {
+    const { mux, control } = seeded();
+    const right = control.paneIdByLabel("s", "right");
+    const left = control.paneIdByLabel("s", "left");
+    await mux.floatPane!({ sessionId: "s", paneId: right, floating: true });
+    const layerId = control.snapshot("s").windows[0]!.layers[1]!.layerId;
+    await mux.minimizeLayer!({ sessionId: "s", layerId, minimized: true });
+    let window = control.snapshot("s").windows[0]!;
+    expect(window.layers[1]!.minimized).toBe(true);
+    expect(window.focusedPaneId).toBe(left);
+    await mux.minimizeLayer!({ sessionId: "s", layerId, minimized: false });
+    window = control.snapshot("s").windows[0]!;
+    expect(window.layers[1]!.minimized).toBe(false);
+    expect(window.focusedPaneId).toBe(right);
+  });
 });

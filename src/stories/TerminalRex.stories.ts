@@ -185,6 +185,15 @@ export const MinimizedLayer: Story = {
     const chips = within(canvas.getByRole("list", { name: "Minimized layers" }));
     expect(chips.getByText("htop")).toBeTruthy();
     expect(canvas.queryByTestId("mux-floating-layer")).toBeNull();
+
+    // The chip restores the layer, and its minimize control hides it again.
+    await userEvent.click(chips.getByRole("button", { name: "Restore htop" }));
+    await panes(canvasElement, 2, 2);
+    const layer = canvas.getByTestId("mux-floating-layer");
+    expect(canvas.queryByTestId("mux-minimized")).toBeNull();
+    await userEvent.click(within(layer).getByRole("button", { name: "Minimize pane" }));
+    await waitFor(() => expect(canvas.queryByTestId("mux-floating-layer")).toBeNull());
+    expect(canvas.getByRole("button", { name: "Restore htop" })).toBeTruthy();
   },
 };
 

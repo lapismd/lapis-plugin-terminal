@@ -1,6 +1,6 @@
 <script lang="ts">
   import { WorkspaceIcon } from "@lapismd/design-core/workspace/icon";
-  import { findWindowOfPane, windowPaneIds } from "./mux-layout";
+  import { containsPane, findWindowOfPane, windowPaneIds } from "./mux-layout";
   import { untrack } from "svelte";
   import { attachMuxPaneStream } from "./mux-pane-stream";
   import type { MuxRenderContext } from "./mux-render-context";
@@ -39,6 +39,16 @@
     return window ? windowPaneIds(window).length <= 1 : false;
   });
   let root = $state<HTMLElement | null>(null);
+  let floatingLayerId = $derived.by(() => {
+    if (!floating) return null;
+    const layer = paneWindow()?.layers.find(
+      (entry) => entry.floating && containsPane(entry.root, paneId),
+    );
+    return layer?.layerId ?? null;
+  });
+  let canMinimize = $derived(
+    Boolean(floatingLayerId) && Boolean(context.store.client.minimizeLayer),
+  );
 
   let error = $state<string | null>(null);
   // Renderer mounting moves focus programmatically; only later focus counts.
@@ -89,6 +99,12 @@
 
   function toggleFloat() {
     act((client) => client.floatPane!({ sessionId, paneId, floating: !floating }));
+  }
+
+  function minimize() {
+    const layerId = floatingLayerId;
+    if (!layerId) return;
+    act((client) => client.minimizeLayer!({ sessionId, layerId, minimized: true }));
   }
 
   async function close() {
@@ -195,6 +211,9 @@
           toggleZoom,
           zoomed,
         )}
+        {#if canMinimize && !zoomed}
+          {@render action("Minimize pane", "minus", minimize)}
+        {/if}
         {@render action(lastPane ? "Close window" : "Close pane", "x", () => void close())}
       </div>
     {/if}

@@ -480,6 +480,31 @@ export function createFakeMuxTerminalClient(
       layer.bounds = { ...request.bounds };
       commit(view);
     },
+    async minimizeLayer(request) {
+      await record("minimizeLayer", request);
+      const view = requireSession(request.sessionId);
+      const window = view.windows.find((entry) =>
+        entry.layers.some((layer) => layer.layerId === request.layerId),
+      );
+      const layer = window?.layers.find((entry) => entry.layerId === request.layerId);
+      if (!window || !layer?.floating) {
+        throw new Error(`Floating layer ${request.layerId} is unavailable`);
+      }
+      if (layer.minimized === request.minimized) return;
+      layer.minimized = request.minimized;
+      if (request.minimized) {
+        if (window.focusedPaneId && containsPane(layer.root, window.focusedPaneId)) {
+          const base = window.layers.find((entry) => !entry.floating);
+          window.focusedPaneId = base ? (paneIds(base.root)[0] ?? null) : null;
+        }
+        if (window.zoomedPaneId && containsPane(layer.root, window.zoomedPaneId)) {
+          window.zoomedPaneId = null;
+        }
+      } else {
+        window.focusedPaneId = paneIds(layer.root)[0] ?? window.focusedPaneId;
+      }
+      commit(view);
+    },
     async openStream(request) {
       await record("openStream", request);
       const pane = requireSession(request.sessionId).panes[request.paneId];

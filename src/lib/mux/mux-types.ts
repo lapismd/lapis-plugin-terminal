@@ -174,4 +174,6 @@ export type TerminalMuxClient = {
   }): Promise<void>;
   /** Optional. Move or resize a floating layer to `bounds` (window fractions). */
   moveLayer?(request: { sessionId: string; layerId: string; bounds: MuxRect }): Promise<void>;
+  /** Optional. Minimize a floating layer to a chip, or restore it. */
+  minimizeLayer?(request: { sessionId: string; layerId: string; minimized: boolean }): Promise<void>;
 };

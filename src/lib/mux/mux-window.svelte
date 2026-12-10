@@ -96,6 +96,14 @@
     handle.addEventListener("pointercancel", end);
   }
 
+  function restoreLayer(layer: MuxLayer) {
+    if (!view) return;
+    const sessionId = view.sessionId;
+    void context!.store.command(sessionId, (mux) =>
+      mux.minimizeLayer!({ sessionId, layerId: layer.layerId, minimized: false }),
+    );
+  }
+
   function layerLabel(layer: MuxLayer): string {
     const root = layer.root;
     const paneId = root.type === "pane" ? root.paneId : null;
@@ -170,7 +178,19 @@
       <ul class="mux-window-minimized" aria-label="Minimized layers" data-testid="mux-minimized">
         {#each minimized as layer (layer.layerId)}
           <li class="mux-window-chip" data-testid="mux-minimized-chip" data-layer-id={layer.layerId}>
-            {layerLabel(layer)}
+            {#if context?.store.client.minimizeLayer}
+              <button
+                type="button"
+                class="mux-window-chip-button"
+                aria-label={`Restore ${layerLabel(layer)}`}
+                onclick={() => restoreLayer(layer)}
+              >
+                <WorkspaceIcon name="terminal" />
+                {layerLabel(layer)}
+              </button>
+            {:else}
+              {layerLabel(layer)}
+            {/if}
           </li>
         {/each}
       </ul>
@@ -253,10 +273,39 @@
   }
 
   .mux-window-chip {
-    padding: 0.125rem 0.5rem;
+    display: flex;
+    padding: 0.125rem 0.625rem;
     border-radius: 999px;
     font-size: 0.75rem;
-    border: 1px solid var(--ui-workspace-border, var(--border, currentColor));
+    border: 1px solid var(--mux-window-border);
+    background: var(--ui-workspace-view-background);
+  }
+
+  .mux-window-chip:has(.mux-window-chip-button) {
+    padding: 0;
+  }
+
+  .mux-window-chip-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.25rem 0.625rem;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    --ui-workspace-icon-size: 0.875rem;
+  }
+
+  .mux-window-chip-button:hover {
+    background: var(--ui-workspace-muted, transparent);
+  }
+
+  .mux-window-chip-button:focus-visible {
+    outline: 2px solid var(--ui-workspace-focus-ring, var(--ring, currentColor));
+    outline-offset: -2px;
   }
 
   .mux-window-empty,
