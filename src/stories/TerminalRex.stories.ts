@@ -104,6 +104,58 @@ export const FloatingLayer: Story = {
     expect(layer.style.left).toBe("50%");
     expect(layer.style.width).toBe("42%");
     expect(canvas.queryByTestId("mux-minimized")).toBeNull();
+
+    // Dragging the floating pane's header sends moveLayer (LPT-031).
+    const header = within(layer).getByTestId("mux-pane-header");
+    const box = canvas.getByTestId("mux-window-body").getBoundingClientRect();
+    const from = header.getBoundingClientRect();
+    const start = { clientX: from.left + 40, clientY: from.top + 8, pointerId: 1, button: 0 };
+    header.dispatchEvent(new PointerEvent("pointerdown", { ...start, bubbles: true }));
+    layer.dispatchEvent(
+      new PointerEvent("pointermove", {
+        ...start,
+        clientX: start.clientX - box.width * 0.2,
+        clientY: start.clientY + box.height * 0.1,
+        bubbles: true,
+      }),
+    );
+    await waitFor(() => expect(layer.style.left).toBe("30%"));
+    layer.dispatchEvent(new PointerEvent("pointerup", { ...start, bubbles: true }));
+    await waitFor(() => {
+      const moved = control(canvasElement).snapshot(MUX_STORY_SESSION).windows[0]!.layers[1]!;
+      expect(moved.bounds!.x).toBeCloseTo(0.3);
+      expect(moved.bounds!.y).toBeCloseTo(0.2);
+    });
+  },
+};
+
+export const PaneControls: Story = {
+  args: { scenario: "two-way" },
+  play: async ({ canvasElement }) => {
+    const canvas = await panes(canvasElement, 2, 2);
+    const editor = canvas.getByRole("group", { name: "editor" });
+    expect(within(editor).getByTestId("mux-pane-title")).toHaveTextContent("editor");
+    const actions = within(editor).getByRole("toolbar", { name: "editor actions" });
+
+    await userEvent.click(within(actions).getByRole("button", { name: "Split down" }));
+    await panes(canvasElement, 3, 3);
+    expect(control(canvasElement).calls.some((call) => call.method === "split")).toBe(true);
+
+    const shell = canvas.getByRole("group", { name: "shell" });
+    await userEvent.click(within(shell).getByRole("button", { name: "Float pane" }));
+    await waitFor(() => {
+      const layer = canvas.getByTestId("mux-floating-layer");
+      expect(within(layer).getByRole("group", { name: "shell" })).toBeTruthy();
+    });
+    const floated = canvas.getByRole("group", { name: "shell" });
+    expect(within(floated).queryByRole("button", { name: "Float pane" })).toBeNull();
+
+    // The split re-rendered the tree, so look the editor pane up again.
+    const editorAgain = canvas.getByRole("group", { name: "editor" });
+    await userEvent.click(within(editorAgain).getByRole("button", { name: "Zoom pane" }));
+    await waitFor(() => expect(canvas.getByTestId("mux-window-zoom")).toBeTruthy());
+    await userEvent.click(canvas.getByRole("button", { name: "Restore pane" }));
+    await waitFor(() => expect(canvas.queryByTestId("mux-window-zoom")).toBeNull());
   },
 };
 

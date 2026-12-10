@@ -1,5 +1,6 @@
 import type { TerminalSessionClient } from "../terminal-session-fake";
 import {
+  containsPane,
   findSplitBetween,
   findWindowOfPane,
   FULL_WINDOW_RECT,
@@ -96,6 +97,8 @@ export type FakeMuxTerminalClient = {
   mux: TerminalMuxClient;
   control: FakeMuxControl;
 };
+
+const DEFAULT_FLOATING_BOUNDS: MuxRect = { x: 0.5, y: 0.1, width: 0.42, height: 0.35 };
 
 function clone<T>(value: T): T {
   return structuredClone(value);
@@ -227,7 +230,7 @@ export function createFakeMuxTerminalClient(
     const floating: MuxLayer[] = (spec.floating ?? []).map((layer) => ({
       layerId: nextId("layer"),
       floating: true,
-      bounds: layer.bounds ?? { x: 0.5, y: 0.1, width: 0.42, height: 0.35 },
+      bounds: layer.bounds ?? DEFAULT_FLOATING_BOUNDS,
       minimized: layer.minimized ?? false,
       root: buildLayout(view, layer.layout),
     }));
@@ -411,6 +414,41 @@ export function createFakeMuxTerminalClient(
       const window = findWindowOfPane(view, request.paneId);
       if (!window) throw new Error(`Pane ${request.paneId} is unavailable`);
       window.zoomedPaneId = request.zoomed ? request.paneId : null;
+      commit(view);
+    },
+    async floatPane(request) {
+      await record("floatPane", request);
+      const view = requireSession(request.sessionId);
+      const window = findWindowOfPane(view, request.paneId);
+      if (!window) throw new Error(`Pane ${request.paneId} is unavailable`);
+      const source = window.layers.find((layer) => containsPane(layer.root, request.paneId))!;
+      const remaining = removePane(source.root, request.paneId);
+      if (!remaining && !source.floating) {
+        throw new Error("The last pane in a window cannot float");
+      }
+      window.layers = window.layers.flatMap((layer) => {
+        if (layer !== source) return [layer];
+        return remaining ? [{ ...layer, root: remaining }] : [];
+      });
+      window.layers.push({
+        layerId: nextId("layer"),
+        floating: true,
+        bounds: request.bounds ?? DEFAULT_FLOATING_BOUNDS,
+        minimized: false,
+        root: { type: "pane", paneId: request.paneId, rect: WINDOW_RECT },
+      });
+      window.focusedPaneId = request.paneId;
+      window.zoomedPaneId = null;
+      commit(view);
+    },
+    async moveLayer(request) {
+      await record("moveLayer", request);
+      const view = requireSession(request.sessionId);
+      const layer = view.windows
+        .flatMap((window) => window.layers)
+        .find((entry) => entry.layerId === request.layerId);
+      if (!layer?.floating) throw new Error(`Floating layer ${request.layerId} is unavailable`);
+      layer.bounds = { ...request.bounds };
       commit(view);
     },
     async openStream(request) {

@@ -242,3 +242,13 @@ export function planLeafSync(
     close: openWindowIds.filter((id) => !wanted.has(id)),
   };
 }
+
+/** Offset floating bounds by a window-fraction delta, kept inside the window. */
+export function moveBounds(bounds: MuxRect, dx: number, dy: number): MuxRect {
+  const clamp = (value: number, max: number) => Math.min(Math.max(value, 0), Math.max(max, 0));
+  return {
+    ...bounds,
+    x: clamp(bounds.x + dx, 1 - bounds.width),
+    y: clamp(bounds.y + dy, 1 - bounds.height),
+  };
+}

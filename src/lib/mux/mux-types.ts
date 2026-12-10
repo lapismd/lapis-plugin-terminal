@@ -159,4 +159,12 @@ export type TerminalMuxClient = {
    * (LPT-013). Providers that stream every attached pane may omit it.
    */
   openStream?(request: { sessionId: string; paneId: string }): Promise<void>;
+  /**
+   * Optional. Move a pane out of its layout into a new floating layer at
+   * `bounds` (window fractions; provider default when omitted). Providers
+   * without floating support omit it and the UI hides the control.
+   */
+  floatPane?(request: { sessionId: string; paneId: string; bounds?: MuxRect }): Promise<void>;
+  /** Optional. Move or resize a floating layer to `bounds` (window fractions). */
+  moveLayer?(request: { sessionId: string; layerId: string; bounds: MuxRect }): Promise<void>;
 };

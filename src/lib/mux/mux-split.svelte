@@ -13,12 +13,14 @@
     window,
     node,
     readOnly = false,
+    floating = false,
   }: {
     context: MuxRenderContext;
     view: MuxSessionView;
     window: MuxWindow;
     node: MuxNode;
     readOnly?: boolean;
+    floating?: boolean;
   } = $props();
 
   let container = $state<HTMLElement | null>(null);
@@ -78,6 +80,7 @@
     pane={view.panes[node.paneId]}
     focused={window.focusedPaneId === node.paneId}
     {readOnly}
+    {floating}
   />
 {:else}
   <div
@@ -88,7 +91,7 @@
     data-direction={node.direction}
   >
     <div class="mux-split-child" style:flex-basis={flex.before}>
-      <MuxSplit {context} {view} {window} node={node.before} {readOnly} />
+      <MuxSplit {context} {view} {window} node={node.before} {readOnly} {floating} />
     </div>
     <!-- A focusable separator with aria-valuenow is the WAI-ARIA window
          splitter pattern; Svelte classes every separator as static. -->
@@ -107,7 +110,7 @@
       onkeydown={(event) => onKey(event, node as MuxSplitNode)}
     ></div>
     <div class="mux-split-child" style:flex-basis={flex.after}>
-      <MuxSplit {context} {view} {window} node={node.after} {readOnly} />
+      <MuxSplit {context} {view} {window} node={node.after} {readOnly} {floating} />
     </div>
   </div>
 {/if}

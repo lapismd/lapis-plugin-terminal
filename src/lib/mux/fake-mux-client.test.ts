@@ -85,4 +85,42 @@ describe("fake mux client (LPT-020)", () => {
     await client.write(stream, "ls");
     expect(output).toEqual(["left\r\n$ ", "ls"]);
   });
+
+  it("floats a pane into a new layer and moves that layer (LPT-031)", async () => {
+    const { mux, control } = seeded();
+    const right = control.paneIdByLabel("s", "right");
+    await mux.floatPane!({ sessionId: "s", paneId: right });
+    let window = control.snapshot("s").windows[0]!;
+    expect(window.layers).toHaveLength(2);
+    expect(paneIds(window.layers[0]!.root)).toEqual([control.paneIdByLabel("s", "left")]);
+    const layer = window.layers[1]!;
+    expect(layer.floating).toBe(true);
+    expect(paneIds(layer.root)).toEqual([right]);
+    expect(window.focusedPaneId).toBe(right);
+
+    const bounds = { x: 0.1, y: 0.2, width: 0.3, height: 0.4 };
+    await mux.moveLayer!({ sessionId: "s", layerId: layer.layerId, bounds });
+    window = control.snapshot("s").windows[0]!;
+    expect(window.layers[1]!.bounds).toEqual(bounds);
+  });
+
+  it("refuses to float the last tiled pane or move a tiled layer", async () => {
+    const { mux, control } = seeded();
+    const tail = control.paneIdByLabel("s", "tail");
+    await expect(mux.floatPane!({ sessionId: "s", paneId: tail })).rejects.toThrow(/last pane/);
+    const base = control.snapshot("s").windows[0]!.layers[0]!;
+    await expect(
+      mux.moveLayer!({ sessionId: "s", layerId: base.layerId, bounds: base.bounds ?? { x: 0, y: 0, width: 1, height: 1 } }),
+    ).rejects.toThrow(/unavailable/);
+  });
+
+  it("replays a custom ANSI screen when one is configured", async () => {
+    const fake = createFakeMuxTerminalClient({ screen: (pane) => `\u001b[32m${pane.label}\u001b[0m` });
+    fake.control.seedSession({ sessionId: "s", label: "work", windows: [{ label: "w", layout: "one" }] });
+    const one = fake.control.paneIdByLabel("s", "one");
+    const output: string[] = [];
+    fake.client.onOutput((_id, bytes) => output.push(new TextDecoder().decode(bytes)));
+    await fake.mux.openStream!({ sessionId: "s", paneId: one });
+    expect(output).toEqual(["\u001b[32mone\u001b[0m"]);
+  });
 });

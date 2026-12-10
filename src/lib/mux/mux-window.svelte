@@ -10,9 +10,10 @@
     FULL_WINDOW_RECT,
     fractionStyle,
     minimizedLayers,
+    moveBounds,
   } from "./mux-layout";
   import { MUX_UNAVAILABLE_REASON, type MuxRenderContext } from "./mux-render-context";
-  import type { MuxLayer } from "./mux-types";
+  import type { MuxLayer, MuxRect } from "./mux-types";
 
   let {
     context,
@@ -44,9 +45,55 @@
       ? muxWindow.zoomedPaneId
       : null,
   );
+  let body = $state<HTMLElement | null>(null);
+  /** Bounds shown while a floating layer is dragged, before the provider confirms. */
+  let dragBounds = $state<Record<string, MuxRect>>({});
+
   // Provider bounds are fractions of the window (LPT-028).
   function layerStyle(layer: MuxLayer) {
-    return fractionStyle(layer.bounds ?? FULL_WINDOW_RECT);
+    return fractionStyle(dragBounds[layer.layerId] ?? layer.bounds ?? FULL_WINDOW_RECT);
+  }
+
+  function startLayerDrag(event: PointerEvent, layer: MuxLayer) {
+    const target = event.target as Element | null;
+    const client = context?.store.client;
+    if (!client?.moveLayer || !body || !view || event.button !== 0) return;
+    if (!target?.closest("[data-mux-drag-handle]") || target.closest("button")) return;
+    event.preventDefault();
+    const handle = event.currentTarget as HTMLElement;
+    try {
+      handle.setPointerCapture(event.pointerId);
+    } catch {
+      // Synthetic pointers have no capture target; listeners still apply.
+    }
+    const box = body.getBoundingClientRect();
+    const origin = layer.bounds ?? FULL_WINDOW_RECT;
+    const start = { x: event.clientX, y: event.clientY };
+    const sessionId = view.sessionId;
+    let latest = origin;
+    const move = (moveEvent: PointerEvent) => {
+      latest = moveBounds(
+        origin,
+        (moveEvent.clientX - start.x) / box.width,
+        (moveEvent.clientY - start.y) / box.height,
+      );
+      dragBounds = { ...dragBounds, [layer.layerId]: latest };
+    };
+    const end = async () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+      if (latest !== origin) {
+        await context!.store.command(sessionId, (mux) =>
+          mux.moveLayer!({ sessionId, layerId: layer.layerId, bounds: latest }),
+        );
+      }
+      const { [layer.layerId]: _done, ...rest } = dragBounds;
+      dragBounds = rest;
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
   }
 
   function layerLabel(layer: MuxLayer): string {
@@ -85,7 +132,7 @@
       "This window no longer exists in the multiplexer session.",
     )}
   {:else}
-    <div class="mux-window-body" data-testid="mux-window-body">
+    <div class="mux-window-body" data-testid="mux-window-body" bind:this={body}>
       {#if zoomedPaneId}
         <div class="mux-window-zoom" data-testid="mux-window-zoom">
           <MuxPaneView
@@ -94,6 +141,7 @@
             paneId={zoomedPaneId}
             pane={view.panes[zoomedPaneId]}
             focused={muxWindow.focusedPaneId === zoomedPaneId}
+            zoomed={true}
           />
         </div>
       {:else}
@@ -101,6 +149,8 @@
           <MuxSplit context={context!} {view} window={muxWindow} node={base.root} />
         </div>
         {#each floating as layer (layer.layerId)}
+          <!-- Dragging starts only from a pane header marked as a drag handle. -->
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
           <div
             class="mux-window-floating"
             data-testid="mux-floating-layer"
@@ -109,8 +159,9 @@
             style:top={layerStyle(layer).top}
             style:width={layerStyle(layer).width}
             style:height={layerStyle(layer).height}
+            onpointerdown={(event) => startLayerDrag(event, layer)}
           >
-            <MuxSplit context={context!} {view} window={muxWindow} node={layer.root} readOnly />
+            <MuxSplit context={context!} {view} window={muxWindow} node={layer.root} floating={true} />
           </div>
         {/each}
       {/if}

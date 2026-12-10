@@ -7,6 +7,7 @@ import {
   fractionStyle,
   isNewerView,
   layoutRects,
+  moveBounds,
   paneIds,
   planLeafSync,
   ratioFromPointer,
@@ -134,3 +135,13 @@ describe("mux layout helpers (LPT-024)", () => {
     });
   });
 });
+
+describe("floating layer movement (LPT-031)", () => {
+  it("offsets bounds and keeps the layer inside the window", () => {
+    const bounds = { x: 0.5, y: 0.1, width: 0.4, height: 0.3 };
+    expect(moveBounds(bounds, -0.2, 0.1)).toEqual({ ...bounds, x: 0.3, y: expect.closeTo(0.2) });
+    expect(moveBounds(bounds, 0.5, -0.5)).toEqual({ ...bounds, x: 0.6, y: 0 });
+    expect(moveBounds({ x: 0, y: 0, width: 1.2, height: 1 }, 0.3, 0.3)).toMatchObject({ x: 0, y: 0 });
+  });
+});
+

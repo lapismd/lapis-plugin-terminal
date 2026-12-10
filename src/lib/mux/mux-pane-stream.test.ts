@@ -128,7 +128,7 @@ describe("mux pane stream (LPT-013, LPT-027)", () => {
     expect(onGone).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps read-only floating panes from writing input", async () => {
+  it("keeps read-only panes from writing input", async () => {
     const { client, streamId } = setup();
     const write = vi.spyOn(client, "write");
     const { renderer, type } = testRenderer();
