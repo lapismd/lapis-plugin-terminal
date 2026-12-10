@@ -148,16 +148,21 @@
     box-sizing: border-box;
     height: 100%;
     min-height: 0;
+    --mux-pane-gap: 7px;
+    --mux-pane-radius: 10px;
     color: var(--ui-workspace-view-foreground);
     background: var(--ui-workspace-view-background);
   }
 
+  /* Rex-style chrome: pane cards sit on the muted window surface. */
   .mux-window-body {
     position: relative;
     display: flex;
     flex: 1;
     min-width: 0;
     min-height: 0;
+    padding: var(--mux-pane-gap, 7px);
+    background: var(--ui-workspace-muted, var(--muted, transparent));
   }
 
   .mux-window-base,
@@ -172,8 +177,8 @@
     position: absolute;
     display: flex;
     box-sizing: border-box;
-    border: 1px solid var(--ui-workspace-border, var(--border, currentColor));
-    box-shadow: 0 4px 16px rgb(0 0 0 / 0.2);
+    border-radius: var(--mux-pane-radius);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
     background: var(--ui-workspace-view-background);
   }
 
@@ -182,9 +187,9 @@
     flex-wrap: wrap;
     gap: 0.25rem;
     margin: 0;
-    padding: 0.25rem 0.5rem;
+    padding: 0 var(--mux-pane-gap) var(--mux-pane-gap);
     list-style: none;
-    border-top: 1px solid var(--ui-workspace-border, var(--border, currentColor));
+    background: var(--ui-workspace-muted, var(--muted, transparent));
   }
 
   .mux-window-chip {

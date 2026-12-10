@@ -103,12 +103,18 @@ function clone<T>(value: T): T {
 
 /**
  * In-memory mux provider plus pane streams for tests and Storybook.
- * `openStream` replays a one-line screen; writes echo back as output.
+ * `openStream` replays a screen (by default the pane label and a prompt);
+ * writes echo back as output.
  */
 export function createFakeMuxTerminalClient(
-  options: { greet?: boolean } = {},
+  options: {
+    greet?: boolean;
+    /** Initial screen bytes for a pane; may contain ANSI escape sequences. */
+    screen?: (pane: MuxPane) => string;
+  } = {},
 ): FakeMuxTerminalClient {
   const greet = options.greet ?? true;
+  const screen = options.screen ?? ((pane: MuxPane) => `${pane.label}\r\n$ `);
   const sessions = new Map<string, MuxSessionView>();
   const attached = new Set<string>();
   const viewListeners = new Set<(event: MuxViewChangedEvent) => void>();
@@ -411,7 +417,7 @@ export function createFakeMuxTerminalClient(
       await record("openStream", request);
       const pane = requireSession(request.sessionId).panes[request.paneId];
       if (!pane?.streamId) throw new Error(`Pane ${request.paneId} has no stream`);
-      if (greet) emitOutput(pane.streamId, `${pane.label}\r\n$ `);
+      if (greet) emitOutput(pane.streamId, screen(pane));
     },
     async claimPane(request) {
       await record("claimPane", request);

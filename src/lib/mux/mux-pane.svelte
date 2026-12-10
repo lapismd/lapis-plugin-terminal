@@ -160,13 +160,29 @@
     min-width: 0;
     min-height: 0;
     box-sizing: border-box;
-    border: 1px solid transparent;
-    background: var(--ui-workspace-view-background);
+    overflow: hidden;
+    border-radius: var(--mux-pane-radius, 10px);
+    background: color-mix(in srgb, var(--ui-workspace-view-background) 60%, transparent);
     color: var(--ui-workspace-view-foreground);
   }
 
+  /* Hairline drawn above the renderer canvas so it follows the radius. */
+  .mux-pane::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: inset 0 0 0 1px
+      color-mix(in srgb, var(--ui-workspace-border, var(--border, currentColor)) 55%, transparent);
+  }
+
   .mux-pane--focused {
-    border-color: var(--ui-workspace-focus-ring, var(--ring, currentColor));
+    background: var(--ui-workspace-view-background);
+  }
+
+  .mux-pane--focused::after {
+    box-shadow: inset 0 0 0 1px var(--ui-workspace-border-strong, var(--ui-workspace-border, currentColor));
   }
 
   .mux-pane-frame {
@@ -176,13 +192,13 @@
     min-height: 0;
     align-items: flex-start;
     justify-content: flex-start;
-    padding: var(--ui-workspace-explorer-content-padding, 0.25rem);
+    padding: 0.375rem 0.5rem;
   }
 
   .mux-pane--foreign .mux-pane-frame {
     align-items: center;
     justify-content: center;
-    background: var(--ui-workspace-muted-background, var(--muted, transparent));
+    background: var(--ui-workspace-muted, var(--muted, transparent));
   }
 
   .mux-pane-surface {

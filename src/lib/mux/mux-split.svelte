@@ -139,10 +139,35 @@
     overflow: hidden;
   }
 
+  /* The divider is the gap between pane cards; it shows a line only while
+     hovered, focused or dragged. */
   .mux-split-divider {
-    flex: 0 0 4px;
-    background: var(--ui-workspace-border, var(--border, currentColor));
+    position: relative;
+    flex: 0 0 var(--mux-pane-gap, 7px);
     touch-action: none;
+  }
+
+  .mux-split-divider::after {
+    content: "";
+    position: absolute;
+    border-radius: 999px;
+    background: var(--ui-workspace-border-strong, var(--ui-workspace-border, currentColor));
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+
+  .mux-split--row > .mux-split-divider::after {
+    inset: 25% calc(50% - 1px);
+  }
+
+  .mux-split--column > .mux-split-divider::after {
+    inset: calc(50% - 1px) 25%;
+  }
+
+  .mux-split-divider:hover::after,
+  .mux-split-divider:focus-visible::after,
+  .mux-split--dragging > .mux-split-divider::after {
+    opacity: 1;
   }
 
   .mux-split--row > .mux-split-divider {
@@ -156,6 +181,7 @@
   .mux-split-divider:focus-visible {
     outline: 2px solid var(--ui-workspace-focus-ring, var(--ring, currentColor));
     outline-offset: -1px;
+    border-radius: 4px;
   }
 
   .mux-split--dragging {

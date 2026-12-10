@@ -14,11 +14,12 @@
     MUX_STORY_WINDOWS,
     type MuxStoryScenario,
   } from "./mux-story-scenarios";
+  import { muxStoryScreen } from "./mux-story-screens";
 
   let { scenario }: { scenario: MuxStoryScenario } = $props();
 
   const selected = untrack(() => scenario);
-  const fake = createFakeMuxTerminalClient();
+  const fake = createFakeMuxTerminalClient({ screen: muxStoryScreen });
   fake.control.seedSession({
     sessionId: MUX_STORY_SESSION,
     label: "work",
