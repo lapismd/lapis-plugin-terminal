@@ -106,6 +106,7 @@
       aria-valuemax={95}
       aria-valuenow={Math.round(ratio * 100)}
       data-testid="mux-split-divider"
+      data-resize-handle-active={dragging ? "" : undefined}
       onpointerdown={(event) => startDrag(event, node as MuxSplitNode)}
       onkeydown={(event) => onKey(event, node as MuxSplitNode)}
     ></div>
@@ -142,31 +143,81 @@
     overflow: hidden;
   }
 
-  /* A 7px grab strip that overlaps its neighbours by 3px each side, so the
-     layout gap is a 1px hairline drawn in its centre. */
+  /* Mirrors the Lapis workspace split handle (design-core WorkspaceSplit):
+     a 1px handle whose ::before draws the line from the workspace resize
+     tokens and whose ::after widens the pointer target. */
   .mux-split-divider {
-    --mux-divider-line: var(--ui-workspace-border, var(--border, currentColor));
     position: relative;
-    z-index: 1;
-    flex: 0 0 7px;
+    z-index: 3;
+    flex: 0 0 auto;
+    background: transparent;
+    outline: none;
     touch-action: none;
   }
 
   .mux-split--row > .mux-split-divider {
-    margin: 0 -3px;
+    width: 1px;
     cursor: col-resize;
-    background: linear-gradient(to right, transparent 3px, var(--mux-divider-line) 3px 4px, transparent 4px);
   }
 
   .mux-split--column > .mux-split-divider {
-    margin: -3px 0;
+    height: 1px;
     cursor: row-resize;
-    background: linear-gradient(to bottom, transparent 3px, var(--mux-divider-line) 3px 4px, transparent 4px);
   }
 
-  .mux-split-divider:hover,
-  .mux-split--dragging > .mux-split-divider {
-    --mux-divider-line: var(--ui-workspace-focus-ring, var(--ring, currentColor));
+  .mux-split-divider::after {
+    position: absolute;
+    content: "";
+  }
+
+  .mux-split-divider::before {
+    position: absolute;
+    z-index: 1;
+    background: var(--ui-workspace-border, var(--border, currentColor));
+    content: "";
+    transition:
+      width 150ms ease,
+      height 150ms ease,
+      background-color 150ms ease;
+  }
+
+  /* Lapis uses ±0.125rem; panes here are full terminals, so grab wider. */
+  .mux-split--row > .mux-split-divider::after {
+    inset: 0 -0.25rem;
+  }
+
+  .mux-split--row > .mux-split-divider::before {
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: var(--ui-workspace-resize-handle-size, 1px);
+    transform: translateX(-50%);
+  }
+
+  .mux-split--column > .mux-split-divider::after {
+    inset: -0.25rem 0;
+  }
+
+  .mux-split--column > .mux-split-divider::before {
+    top: 50%;
+    right: 0;
+    left: 0;
+    height: var(--ui-workspace-resize-handle-size, 1px);
+    transform: translateY(-50%);
+  }
+
+  .mux-split--row > .mux-split-divider:hover::before,
+  .mux-split--row > .mux-split-divider:focus-visible::before,
+  .mux-split--row > .mux-split-divider[data-resize-handle-active]::before {
+    width: var(--ui-workspace-resize-handle-active-size, 2px);
+    background: var(--ui-workspace-accent, var(--primary, currentColor));
+  }
+
+  .mux-split--column > .mux-split-divider:hover::before,
+  .mux-split--column > .mux-split-divider:focus-visible::before,
+  .mux-split--column > .mux-split-divider[data-resize-handle-active]::before {
+    height: var(--ui-workspace-resize-handle-active-size, 2px);
+    background: var(--ui-workspace-accent, var(--primary, currentColor));
   }
 
   /* Keep the resize cursor while dragging across the panes. */
@@ -176,11 +227,6 @@
 
   .mux-split--column.mux-split--dragging {
     cursor: row-resize;
-  }
-
-  .mux-split-divider:focus-visible {
-    outline: 2px solid var(--ui-workspace-focus-ring, var(--ring, currentColor));
-    outline-offset: 0;
   }
 
   .mux-split--dragging {

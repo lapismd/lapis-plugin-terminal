@@ -74,6 +74,21 @@ export const NestedSplit: Story = {
     expect(dividers).toHaveLength(2);
     expect(dividers[0]).toHaveAttribute("aria-orientation", "vertical");
     expect(dividers[1]).toHaveAttribute("aria-orientation", "horizontal");
+    // Like the Lapis split handle, each divider grabs the pointer, with the
+    // resize cursor, a few pixels either side of its 1px line.
+    for (const divider of dividers) {
+      const rect = divider.getBoundingClientRect();
+      const row = divider.getAttribute("aria-orientation") === "vertical";
+      for (const offset of [-4, 0, 4]) {
+        // Probe a quarter along the line, clear of the dividers' junction.
+        const hit = canvasElement.ownerDocument.elementFromPoint(
+          row ? rect.left + rect.width / 2 + offset : rect.left + rect.width / 4,
+          row ? rect.top + rect.height / 4 : rect.top + rect.height / 2 + offset,
+        );
+        expect(hit).toBe(divider);
+        expect(getComputedStyle(hit!).cursor).toBe(row ? "col-resize" : "row-resize");
+      }
+    }
     dividers[1]!.focus();
     await userEvent.keyboard("{ArrowDown}");
     await waitFor(() => {
