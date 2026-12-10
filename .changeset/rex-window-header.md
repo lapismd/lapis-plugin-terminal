@@ -1,5 +1,0 @@
----
-"@lapis-notes/lapis-plugin-terminal": minor
----
-
-Rex windows gain a header with a searchable session picker (switch sessions, or create a named one), window tabs with a terminal tile (stacked when a window has several panes), a fading label and a close button on hover, and a new-window button; leaf titles show the session name. Rex sessions now open in the main area by default. Docked panes render as separate rounded cards with gaps; floating layers stay flat. Only the focused terminal blinks a block cursor; other terminals show a steady dotted cell outline, and unfocused Rex panes, header included, recede behind a light grey tint. Pane controls appear when hovering anywhere on a pane, and "Take control" is an icon-only header action with a tooltip. Panes another client sizes keep that client's grid at the shared terminal font, so prompts no longer wrap into stray `%` marks, and a pane mounting in the background no longer moves the provider's focused pane. Rex panes use the Terminal panel's font and spacing, and the Terminal panel's New Terminal button floats over the surface instead of taking a row.
