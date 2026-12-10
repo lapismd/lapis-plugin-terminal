@@ -73,3 +73,6 @@ version synchronization contract, even when version-PR creation is disabled.
 Only the dependent writer job is activation-gated; it cannot mint a token before
 that validation passes. A disabled writer therefore does not turn normal source
 qualification into a skipped workflow.
+
+The 0.2.0 release uses the same immutable v-tag workflow after source and
+packaged-runtime qualification, with its changeset consumed into CHANGELOG.md.

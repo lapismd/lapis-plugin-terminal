@@ -112,3 +112,7 @@ Current registry dependency coordinates; qualification remains separate.
 Manifest, peer and integrity facts SHA256: `da7335ea16448162ae6c2f567efc240dac87825d2ccc7ed8854ca64f8e29c004`.
 
 <!-- dependency-intake:framework-registry:end -->
+
+Release 0.2.0 adds the provider-neutral multiplexer view (`terminal-mux`) and the
+optional `TerminalMuxClient` host contract. npm, runtime and manifest versions
+must match; hosts without a `mux` client keep the 0.1 shell behaviour.
