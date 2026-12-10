@@ -118,3 +118,8 @@ Manifest, peer and integrity facts SHA256: `da7335ea16448162ae6c2f567efc240dac87
 Release 0.2.0 adds the provider-neutral multiplexer view (`terminal-mux`) and the
 optional `TerminalMuxClient` host contract. npm, runtime and manifest versions
 must match; hosts without a `mux` client keep the 0.1 shell behaviour.
+
+Release 0.3.0 adds the Rex window header and searchable session picker, card
+panes, idle cursors and main-area Rex placement by default (LPT-030 to LPT-033),
+rounds the overlay scrollbar (LPT-015), and stops startup settings writes the
+host already holds. npm, runtime and manifest versions must match.

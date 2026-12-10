@@ -1,5 +1,16 @@
 # @lapis-notes/lapis-plugin-terminal
 
+## 0.3.0
+
+### Minor Changes
+
+- a5fd2dc: Rex windows gain a header with a searchable session picker (switch sessions, or create a named one), window tabs with a terminal tile (stacked when a window has several panes), a fading label and a close button on hover, and a new-window button; leaf titles show the session name. Rex sessions now open in the main area by default. Docked panes render as separate rounded cards with gaps; floating layers stay flat. Only the focused terminal blinks a block cursor; other terminals show a steady dotted cell outline, and unfocused Rex panes, header included, recede behind a light grey tint. Pane controls appear when hovering anywhere on a pane, and "Take control" is an icon-only header action with a tooltip. Panes another client sizes keep that client's grid at the shared terminal font, so prompts no longer wrap into stray `%` marks, and a pane mounting in the background no longer moves the provider's focused pane. Rex panes use the Terminal panel's font and spacing, and the Terminal panel's New Terminal button floats over the surface instead of taking a row.
+
+### Patch Changes
+
+- 1cf4ff4: The terminal's overlay scrollbar track and thumb now have fully rounded ends, like native overlay scrollbars.
+- fbf4d3b: Terminal settings registration no longer rewrites each setting at startup when the host already holds the same value, so hosts stop persisting their settings file several times while loading.
+
 ## 0.2.0
 
 ### Minor Changes
