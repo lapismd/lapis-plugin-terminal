@@ -173,3 +173,26 @@ it("fills fractional-cell space and keeps the scrollbar drawing and hit target a
   await settle();
   expect(pixel(canvas.width - 1, canvas.height - 1)).toEqual([30, 30, 30, 255]);
 });
+
+it("LPT-015 draws the overlay scrollbar track and thumb with fully rounded ends", async () => {
+  const rounded: Array<[number, number, number]> = [];
+  const roundRect = CanvasRenderingContext2D.prototype.roundRect;
+  vi.spyOn(CanvasRenderingContext2D.prototype, "roundRect").mockImplementation(
+    function (this: CanvasRenderingContext2D, x, y, width, height, radii) {
+      rounded.push([width, height, Number(radii)]);
+      return roundRect.call(this, x, y, width, height, radii);
+    },
+  );
+  const { element, renderer } = await mount("#ffffff", "#222222");
+  renderer.write(Array.from({ length: 60 }, (_, i) => `line ${i}\r\n`).join(""));
+  // Scrolling shows the scrollbar.
+  element.querySelector("canvas")!.dispatchEvent(
+    new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: -120 }),
+  );
+  await vi.waitFor(() => expect(rounded.length).toBeGreaterThanOrEqual(2));
+  // Track then thumb, each 8px wide with a 4px (half-width) radius.
+  for (const [width, , radius] of rounded) {
+    expect(width).toBe(8);
+    expect(radius).toBe(4);
+  }
+});
