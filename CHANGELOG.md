@@ -1,5 +1,12 @@
 # @lapis-notes/lapis-plugin-terminal
 
+## 0.6.0
+
+### Minor Changes
+
+- Rex panes that run on another host now stream and accept input like local panes when the provider gives them a `streamId`, and keep a remote badge. Only a pane with no stream, or an unsupported one, still shows a placeholder (LPT-029).
+- 7175173: A declarative Rex hosts settings section shows the server's own Rex with a copyable host ID and, when the mux client offers the optional `hosts` capability, lets the owner add SSH hosts, verify their host keys, connect and remove them. Each added host mirrors through its own client and leaves, and attaching or creating a session picks across every available Rex.
+
 ## 0.5.0
 
 ### Minor Changes
