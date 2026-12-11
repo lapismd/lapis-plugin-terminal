@@ -141,3 +141,7 @@ Release 0.6.0 streams mux panes that run on another host when the provider
 gives them a `streamId` (LPT-029), and adds the Rex hosts settings section and
 per-host mirroring for a mux client that offers `hosts` (LPT-036, LPT-037).
 npm, runtime and manifest versions must match.
+
+Release 0.6.1 draws a pane another client sizes at the grid that client imposes
+(LPT-027) and makes claim-on-focus the default Rex pane control (LPT-030).
+npm, runtime and manifest versions must match.
