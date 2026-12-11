@@ -91,3 +91,6 @@ so it also carries the unpublished 0.3.0 changes.
 
 The 0.5.0 release uses the same immutable v-tag workflow after source and
 packaged-runtime qualification.
+
+The 0.6.0 release uses the same immutable v-tag workflow after source and
+packaged-runtime qualification.

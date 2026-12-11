@@ -137,3 +137,8 @@ Release 0.5.0 insets the Terminal panel's first row (LPT-033), draws a login
 shell's leading `Last login:` line faint (LPT-034), and renders terminal text
 with grayscale font smoothing and regular-weight Rex pane titles (LPT-035).
 npm, runtime and manifest versions must match.
+
+Release 0.6.0 streams mux panes that run on another host when the provider
+gives them a `streamId` (LPT-029), and adds the Rex hosts settings section and
+per-host mirroring for a mux client that offers `hosts` (LPT-036, LPT-037).
+npm, runtime and manifest versions must match.
