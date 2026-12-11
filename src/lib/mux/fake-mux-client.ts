@@ -13,6 +13,7 @@ import {
 import type {
   MuxDirection,
   MuxLayer,
+  MuxLocation,
   MuxNode,
   MuxOwnership,
   MuxPane,
@@ -22,6 +23,7 @@ import type {
   MuxViewChangedEvent,
   MuxWindow,
   TerminalMuxClient,
+  TerminalMuxHosts,
 } from "./mux-types";
 
 export const FAKE_MUX_PROVIDER = "fake-mux";
@@ -119,6 +121,11 @@ export function createFakeMuxTerminalClient(
      * current column count. Without it, writes echo back unchanged.
      */
     respond?: (pane: MuxPane, data: string, cols: number) => string;
+    /** Where this fake's own Rex runs, and its host ID (LPT-036). */
+    location?: MuxLocation | null;
+    rexHostId?: string | null;
+    /** Optional Rex hosts capability, e.g. from `createFakeMuxHosts`. */
+    hosts?: TerminalMuxHosts;
   } = {},
 ): FakeMuxTerminalClient {
   const greet = options.greet ?? true;
@@ -300,6 +307,9 @@ export function createFakeMuxTerminalClient(
 
   const mux: TerminalMuxClient = {
     provider: FAKE_MUX_PROVIDER,
+    location: options.location ?? null,
+    rexHostId: options.rexHostId ?? null,
+    ...(options.hosts ? { hosts: options.hosts } : {}),
     get available() {
       return available;
     },

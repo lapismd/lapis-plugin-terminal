@@ -1,4 +1,9 @@
-import { createFakeMuxTerminalClient, type FakeMuxControl } from "../lib/mux/fake-mux-client";
+import {
+  createFakeMuxTerminalClient,
+  type FakeMuxControl,
+} from "../lib/mux/fake-mux-client";
+
+type FakeMuxClientOptions = NonNullable<Parameters<typeof createFakeMuxTerminalClient>[0]>;
 import type { MuxPane } from "../lib/mux/mux-types";
 import type { TerminalSessionClient } from "../lib/terminal-session-fake";
 import { MUX_PLAYGROUND_WINDOWS, MUX_STORY_SESSION, MUX_STORY_WINDOWS } from "./mux-story-scenarios";
@@ -12,11 +17,14 @@ const LOGIN = "Last login: Thu Dec 10 16:58:02 on ttys004";
  * Rex panes both behave like zsh (see `storyShell`), and `mux` is an
  * in-memory Rex with a named session of three windows plus a second session.
  */
-export function createStoryTerminalClient(): {
+export function createStoryTerminalClient(
+  extra: Pick<FakeMuxClientOptions, "location" | "rexHostId" | "hosts"> = {},
+): {
   client: TerminalSessionClient;
   control: FakeMuxControl;
 } {
   const fake = createFakeMuxTerminalClient({
+    ...extra,
     screen: (pane) =>
       pane.label === "zsh"
         ? `${LOGIN}\r\n${storyPrompt()}`

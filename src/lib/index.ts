@@ -28,7 +28,14 @@ export type {
   MuxClaimMode,
   MuxCreateSessionOptions,
   MuxDirection,
+  MuxHost,
+  MuxHostKeyInput,
+  MuxHostProbe,
+  MuxHostProblem,
+  MuxHostStatus,
+  MuxHostTarget,
   MuxLayer,
+  MuxLocation,
   MuxNode,
   MuxOwnership,
   MuxPane,
@@ -42,6 +49,7 @@ export type {
   MuxViewChangedEvent,
   MuxWindow,
   TerminalMuxClient,
+  TerminalMuxHosts,
 } from "./mux/mux-types";
 export {
   createFakeMuxTerminalClient,
@@ -54,6 +62,8 @@ export type {
   FakeMuxTerminalClient,
   FakeMuxWindowSpec,
 } from "./mux/fake-mux-client";
+export { createFakeMuxHosts } from "./mux/fake-mux-hosts";
+export type { FakeMuxHostSpec, FakeMuxHostsControl } from "./mux/fake-mux-hosts";
 export { MuxSessionStore } from "./mux/mux-session-store.svelte";
 export type { MuxRenderContext } from "./mux/mux-render-context";
 export { MuxWindowView } from "./mux/mux-window-view";

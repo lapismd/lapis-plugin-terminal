@@ -1,7 +1,8 @@
 import { Notice, promptConfirm } from "@lapis-notes/api";
 import type { TerminalPlugin } from "../terminal-plugin";
 import { findWindow } from "./mux-layout";
-import { MuxSessionPicker } from "./mux-session-picker";
+import { muxSessionChoices, muxTargets } from "./mux-hosts";
+import { MuxSessionPicker, MuxTargetPicker } from "./mux-session-picker";
 import type {
   MuxDirection,
   MuxSessionView,
@@ -33,12 +34,13 @@ type ActiveTarget = {
  * provider; the leaf re-renders from the next revision.
  */
 export function registerMuxCommands(plugin: TerminalPlugin): void {
-  const available = () => plugin.mux.available;
+  // The host's own Rex, or added Rex hosts, can serve commands (LPT-037).
+  const available = () => plugin.mux.available || Boolean(plugin.mux.mux?.hosts);
 
   const activeTarget = (): ActiveTarget | null => {
     const view = plugin.app.workspace.activeLeaf?.view;
     if (!(view instanceof MuxWindowView)) return null;
-    const session = plugin.mux.store()?.view(view.muxState.sessionId);
+    const session = plugin.muxFor(view.muxState.hostId).store()?.view(view.muxState.sessionId);
     const window = findWindow(session, view.muxState.windowId);
     if (!session || !window) return null;
     return { view, session, window, paneId: window.focusedPaneId };
@@ -58,7 +60,8 @@ export function registerMuxCommands(plugin: TerminalPlugin): void {
     target: ActiveTarget,
     run: (client: TerminalMuxClient) => Promise<T>,
   ): Promise<T | null> =>
-    plugin.mux.store()?.command(target.session.sessionId, run) ?? Promise.resolve(null);
+    plugin.muxFor(target.view.muxState.hostId).store()?.command(target.session.sessionId, run) ??
+    Promise.resolve(null);
 
   const split = (direction: MuxDirection) =>
     withTarget(true, (target) =>
@@ -173,15 +176,13 @@ export function registerMuxCommands(plugin: TerminalPlugin): void {
 }
 
 async function pickSession(plugin: TerminalPlugin): Promise<void> {
-  const mux = plugin.mux.mux;
-  if (!mux) return;
-  const sessions = await mux.listSessions();
-  if (sessions.length === 0) {
+  const choices = await muxSessionChoices(await muxTargets(plugin));
+  if (choices.length === 0) {
     new Notice("No Rex sessions to attach. Use Rex: New session.", undefined, plugin.app);
     return;
   }
-  new MuxSessionPicker(plugin.app, sessions, (session) => {
-    void plugin.mux.attachSession(session.sessionId).catch((error: unknown) => {
+  new MuxSessionPicker(plugin.app, choices, ({ target, session }) => {
+    void target.workspace.attachSession(session.sessionId).catch((error: unknown) => {
       new Notice(
         error instanceof Error ? error.message : "Unable to attach",
         undefined,
@@ -192,6 +193,23 @@ async function pickSession(plugin: TerminalPlugin): Promise<void> {
 }
 
 async function newSession(plugin: TerminalPlugin): Promise<void> {
-  if (!plugin.mux.mux) return;
-  await plugin.mux.createSession();
+  const targets = await muxTargets(plugin);
+  const [only] = targets;
+  if (!only) {
+    new Notice("No Rex host is available. Add one in Terminal settings.", undefined, plugin.app);
+    return;
+  }
+  if (targets.length === 1) {
+    await only.workspace.createSession();
+    return;
+  }
+  new MuxTargetPicker(plugin.app, targets, (target) => {
+    void target.workspace.createSession().catch((error: unknown) => {
+      new Notice(
+        error instanceof Error ? error.message : "Unable to create a session",
+        undefined,
+        plugin.app,
+      );
+    });
+  }).open();
 }
