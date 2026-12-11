@@ -47,7 +47,8 @@ export const MUX_STORY_WINDOWS: Record<MuxStoryScenario, FakeMuxWindowSpec> = {
   },
   foreign: {
     label: "shared",
-    layout: { label: "pairing", ownership: "other", size: { cols: 80, rows: 20 } },
+    // Not the default 80 columns, so a renderer that ignores the grid shows.
+    layout: { label: "pairing", ownership: "other", size: { cols: 132, rows: 20 } },
   },
   remote: {
     label: "fleet",

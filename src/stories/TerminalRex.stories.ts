@@ -269,6 +269,15 @@ export const OwnedByAnotherClient: Story = {
       pane.dataset.paneId!
     ]!.size!;
     expect(canvas.getByTestId("mux-pane-surface")).toHaveAttribute("data-cols", String(size.cols));
+    // The canvas spans the imposed grid, not a stale fitted viewport: its cell
+    // aspect stays a terminal cell's, not 80x24 squeezed into 132 columns.
+    const grid = canvas.getByTestId("mux-pane-surface").querySelector("canvas")!;
+    await waitFor(() => {
+      const cell =
+        parseFloat(grid.style.width) / size.cols / (parseFloat(grid.style.height) / size.rows);
+      expect(cell).toBeGreaterThan(0.4);
+      expect(cell).toBeLessThan(0.75);
+    });
     await userEvent.click(canvas.getByRole("button", { name: "Take control" }));
     await waitFor(() => expect(pane).toHaveAttribute("data-ownership", "self"));
     expect(canvas.queryByRole("button", { name: "Take control" })).toBeNull();

@@ -9,6 +9,8 @@ export type GhosttyTerminal = {
   open(parent: HTMLElement): void;
   write(data: string | Uint8Array, callback?: () => void): void;
   resize(cols: number, rows: number): void;
+  /** Patched ghostty-web: the CSS size the canvas fills. */
+  resizeViewport?(width: number, height: number): void;
   dispose(): void;
   loadAddon(addon: { activate(terminal: never): void; dispose(): void }): void;
   onData: (listener: (data: string) => void) => EventSubscription;
@@ -89,7 +91,7 @@ export function wrapGhosttyRenderer(
           refreshFocus = apply;
         }),
       );
-      if (fixed) terminal.resize(fixed.cols, fixed.rows);
+      if (fixed) holdGrid(terminal, fixed);
       else fit.fit();
       if (keepFocus) {
         // Ghostty open() focuses now and again on the next task. Hand focus
@@ -141,7 +143,7 @@ export function wrapGhosttyRenderer(
       if (size?.cols === fixed?.cols && size?.rows === fixed?.rows) return;
       fixed = size;
       if (disposed || !opened) return;
-      if (size) terminal.resize(size.cols, size.rows);
+      if (size) holdGrid(terminal, size);
       else fit.fit();
     },
     onData(listener) {
@@ -154,6 +156,18 @@ export function wrapGhosttyRenderer(
       return () => resizeListeners.delete(listener);
     },
   };
+}
+
+/**
+ * Resizes to an imposed grid and sizes the canvas viewport to that grid. The
+ * patched renderer draws into the last fitted viewport, so an earlier fit would
+ * otherwise clip the imposed grid to the old element size (LPT-027).
+ */
+function holdGrid(terminal: GhosttyTerminal, size: TerminalRendererSize): void {
+  terminal.resize(size.cols, size.rows);
+  const metrics = terminal.renderer?.getMetrics?.();
+  if (!metrics || metrics.width <= 0 || metrics.height <= 0) return;
+  terminal.resizeViewport?.(size.cols * metrics.width, size.rows * metrics.height);
 }
 
 function activeElementOf(element: HTMLElement): Element | null {

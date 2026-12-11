@@ -218,6 +218,7 @@
     {
       "mux-pane--focused": focused,
       "mux-pane--foreign": foreign,
+      "mux-pane--imposed": Boolean(imposed),
       "mux-pane--docked": !floating,
     },
   ]}
@@ -544,15 +545,16 @@
   }
 
   /* An imposed grid keeps its own size at the shared terminal font; the pane
-     clips what does not fit, like the Rex app. */
-  .mux-pane--foreign .mux-pane-surface {
+     clips what does not fit, like the Rex app. Until the provider reports
+     that grid, the surface fills the pane. */
+  .mux-pane--imposed .mux-pane-surface {
     flex: none;
     width: max-content;
     height: max-content;
     background: var(--ui-workspace-view-background);
   }
 
-  .mux-pane--foreign :global(.mux-pane-surface canvas) {
+  .mux-pane--imposed :global(.mux-pane-surface canvas) {
     display: block;
     height: auto;
   }

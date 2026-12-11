@@ -54,6 +54,9 @@ export function attachMuxPaneStream(
         return;
       }
       renderer = selected;
+      // Hold an imposed grid from the first frame; fitting first would size
+      // the canvas to the element before the provider's grid applies.
+      renderer.setFixedSize?.(options.fixedSize?.() ?? null);
       await renderer.mount(element, { focus: options.focus ?? false });
       if (cancelled) return;
       let fitted: { cols: number; rows: number } | null = null;
