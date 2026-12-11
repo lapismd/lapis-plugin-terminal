@@ -269,6 +269,15 @@ export const OwnedByAnotherClient: Story = {
       pane.dataset.paneId!
     ]!.size!;
     expect(canvas.getByTestId("mux-pane-surface")).toHaveAttribute("data-cols", String(size.cols));
+    // The canvas spans the imposed grid, not a stale fitted viewport: its cell
+    // aspect stays a terminal cell's, not 80x24 squeezed into 132 columns.
+    const grid = canvas.getByTestId("mux-pane-surface").querySelector("canvas")!;
+    await waitFor(() => {
+      const cell =
+        parseFloat(grid.style.width) / size.cols / (parseFloat(grid.style.height) / size.rows);
+      expect(cell).toBeGreaterThan(0.4);
+      expect(cell).toBeLessThan(0.75);
+    });
     await userEvent.click(canvas.getByRole("button", { name: "Take control" }));
     await waitFor(() => expect(pane).toHaveAttribute("data-ownership", "self"));
     expect(canvas.queryByRole("button", { name: "Take control" })).toBeNull();
@@ -279,6 +288,27 @@ export const OwnedByAnotherClient: Story = {
         (call) => call.method === "claimPane" && (call.request as { mode: string }).mode === "take",
       ),
     ).toBe(true);
+  },
+};
+
+export const TakesControlOnFocus: Story = {
+  args: { scenario: "foreign", claimMode: "focus" },
+  play: async ({ canvasElement }) => {
+    const canvas = await panes(canvasElement, 1, 1);
+    const pane = canvas.getByTestId("mux-pane");
+    expect(pane).toHaveAttribute("data-ownership", "other");
+    expect(control(canvasElement).resizes).toEqual([]);
+    // Focusing the pane claims it; the renderer then fits and sizes the pane.
+    await userEvent.click(canvas.getByTestId("mux-pane-surface"));
+    await waitFor(() => expect(pane).toHaveAttribute("data-ownership", "self"));
+    await waitFor(() => expect(control(canvasElement).resizes.length).toBeGreaterThan(0));
+    const frame = pane.querySelector<HTMLElement>(".mux-pane-frame")!;
+    const grid = canvas.getByTestId("mux-pane-surface").querySelector("canvas")!;
+    await waitFor(() => {
+      expect(canvas.getByTestId("mux-pane-surface")).not.toHaveAttribute("data-cols");
+      // Fitted, the canvas stays within the pane instead of the 132-column grid.
+      expect(parseFloat(grid.style.width)).toBeLessThanOrEqual(frame.clientWidth);
+    });
   },
 };
 

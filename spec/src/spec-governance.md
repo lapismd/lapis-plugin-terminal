@@ -93,3 +93,7 @@ packaged-runtime qualification.
 
 The 0.6.0 release uses the same immutable v-tag workflow after source and
 packaged-runtime qualification.
+
+The 0.6.1 patch release uses the same immutable v-tag workflow after source and
+packaged-runtime qualification. It draws Rex panes at the grid their size owner
+imposes and makes claim-on-focus the default Rex pane control.

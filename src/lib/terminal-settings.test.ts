@@ -8,7 +8,7 @@ import {
 const MUX_DEFAULTS = {
   rexPlacement: "main",
   rexFollowActiveWindow: false,
-  rexClaimMode: "manual",
+  rexClaimMode: "focus",
 } as const;
 
 describe("terminal settings", () => {

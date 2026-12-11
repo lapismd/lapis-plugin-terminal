@@ -173,4 +173,26 @@ describe("ghostty cursor and grid ownership", () => {
     renderer.setFixedSize!(null);
     expect(fits).toBe(1);
   });
+
+  it("sizes the canvas viewport to an imposed grid after an earlier fit", async () => {
+    const viewports: Array<[number, number]> = [];
+    const terminal = {
+      ...createTerminal([]),
+      renderer: { getMetrics: () => ({ width: 9, height: 17 }) },
+      resizeViewport: (width: number, height: number) => void viewports.push([width, height]),
+    } as GhosttyTerminal;
+    const renderer = wrapGhosttyRenderer(terminal, {
+      // A fit records the element size, as the patched ghostty-web does.
+      fit: () => void terminal.resizeViewport!(720, 384),
+      dispose() {},
+    });
+    await renderer.mount({} as HTMLElement);
+    expect(viewports).toEqual([[720, 384]]);
+    renderer.setFixedSize!({ cols: 172, rows: 23 });
+    expect(viewports.at(-1)).toEqual([172 * 9, 23 * 17]);
+    renderer.setFixedSize!({ cols: 91, rows: 23 });
+    expect(viewports.at(-1)).toEqual([91 * 9, 23 * 17]);
+    renderer.setFixedSize!(null);
+    expect(viewports.at(-1)).toEqual([720, 384]);
+  });
 });

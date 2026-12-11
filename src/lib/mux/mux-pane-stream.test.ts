@@ -74,8 +74,9 @@ describe("mux pane stream (LPT-013, LPT-027)", () => {
   it("holds the size another client imposes and resumes fitting after a claim", async () => {
     const { client, mux, control, paneId, streamId } = setup("other");
     const { renderer } = testRenderer();
-    const held: Array<TerminalRendererSize | null> = [];
+    const held: Array<TerminalRendererSize | null | "mount"> = [];
     renderer.setFixedSize = (size) => void held.push(size);
+    renderer.mount = () => void held.push("mount");
     let imposed: TerminalRendererSize | null = { cols: 132, rows: 43 };
     let sync = () => {};
     attachMuxPaneStream(element, {
@@ -92,7 +93,8 @@ describe("mux pane stream (LPT-013, LPT-027)", () => {
       },
     });
     await flush();
-    expect(held).toEqual([{ cols: 132, rows: 43 }]);
+    // The grid applies before mounting, so the renderer never fits first.
+    expect(held).toEqual([{ cols: 132, rows: 43 }, "mount", { cols: 132, rows: 43 }]);
     expect(control.resizes).toEqual([]);
     imposed = null;
     sync();

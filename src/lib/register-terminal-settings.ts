@@ -90,7 +90,7 @@ export function registerTerminalSettings(plugin: TerminalPlugin & Plugin): void 
           title: "Rex pane control",
           description:
             "How Lapis takes size control of a pane that another Rex client controls.",
-          default: "manual",
+          default: "focus",
         },
       ],
     }),
