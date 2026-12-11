@@ -30,7 +30,7 @@
 | LPT-026 | Implemented | `mux-workspace.test.ts` last-leaf detach, leaf move keeps attach, no destroy commands; close contract test |
 | LPT-027 | Implemented | `mux-pane-stream.test.ts` foreign panes send no resize and hold the imposed grid; `wrap-ghostty.test.ts` fixed grid; Storybook `Plugins/Terminal/Rex/OwnedByAnotherClient` Take control |
 | LPT-028 | Implemented | `mux-window.svelte` zoom, floating, and minimized rendering; `fractionStyle` window-percentage test; Storybook `Zoomed`, `FloatingLayer`, and `MinimizedLayer` |
-| LPT-029 | Implemented | `mux-pane.svelte` placeholders; Storybook `Plugins/Terminal/Rex/RemotePane` |
+| LPT-029 | Implemented | `mux-pane.svelte` placeholders and remote badge; `fake-mux-client.test.ts` remote attachability; Storybook `Plugins/Terminal/Rex/RemotePane` |
 | LPT-030 | Implemented | `terminal-settings.test.ts` defaults and fallback; `register-terminal-settings.test.ts` no unchanged startup writes; `register-terminal-settings.ts` fields; `mux-workspace.test.ts` placement and follow gating |
 | LPT-031 | Implemented | `mux-pane.svelte` header and actions; `mux-window.svelte` layer drag; `fake-mux-client.test.ts` float, dock, move, pane move and minimize; `mux-layout.test.ts` `moveBounds`; Storybook `PaneControls`, `PaneMove`, `NestedSplit` divider hit area, `FloatingLayer` drag and divider stacking, and `MinimizedLayer` restore |
 | LPT-032 | Implemented | `mux-window-header.svelte`; `mux-layout.test.ts` `muxWindowTitle`; `mux-workspace.test.ts` named `createSession` and `revealWindow`; `fake-mux-client.test.ts` renames; Storybook `Plugins/Terminal/Rex/WindowHeader` (session and tab rename) |

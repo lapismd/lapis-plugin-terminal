@@ -54,7 +54,11 @@ export const MUX_STORY_WINDOWS: Record<MuxStoryScenario, FakeMuxWindowSpec> = {
     layout: {
       direction: "row",
       before: { label: "build-box", remote: true },
-      after: { label: "image-viewer", kind: "unsupported" },
+      after: {
+        direction: "column",
+        before: { label: "gpu-box", remote: true, attachable: false },
+        after: { label: "image-viewer", kind: "unsupported" },
+      },
     },
   },
   unavailable: { label: "editor", layout: "editor" },

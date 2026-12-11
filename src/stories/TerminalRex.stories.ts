@@ -381,14 +381,20 @@ export const Playground: Story = {
 export const RemotePane: Story = {
   args: { scenario: "remote" },
   play: async ({ canvasElement }) => {
-    const canvas = await panes(canvasElement, 2);
+    // A remote terminal that streams renders; one that cannot shows the
+    // remote placeholder (LPT-029).
+    const canvas = await panes(canvasElement, 3, 1);
     expect(canvas.getAllByTestId("mux-pane-placeholder")).toHaveLength(2);
     expect(canvas.getByText("Remote pane")).toBeTruthy();
     expect(canvas.getByText("Unsupported pane")).toBeTruthy();
-    expect(canvas.queryAllByTestId("mux-pane-surface")).toHaveLength(0);
-    expect(
-      control(canvasElement).calls.some((call) => call.method === "openStream"),
-    ).toBe(false);
+    const surfaces = canvas.getAllByTestId("mux-pane-surface");
+    expect(surfaces).toHaveLength(1);
+    const buildBox = canvas.getByRole("group", { name: "build-box" });
+    expect(buildBox).toContainElement(surfaces[0]!);
+    expect(within(buildBox).getByRole("img", { name: "Runs on another host" })).toBeTruthy();
+    expect(canvas.getAllByTestId("mux-pane-remote")).toHaveLength(1);
+    const streams = control(canvasElement).calls.filter((call) => call.method === "openStream");
+    expect(streams).toHaveLength(1);
   },
 };
 

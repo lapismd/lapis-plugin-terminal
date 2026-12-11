@@ -186,8 +186,7 @@ export function createFakeMuxTerminalClient(
     const options = typeof spec === "string" ? { label: spec } : spec;
     const paneId = nextId("pane");
     const kind = options.kind ?? "terminal";
-    const attachable =
-      options.attachable ?? (kind === "terminal" && !options.remote);
+    const attachable = options.attachable ?? kind === "terminal";
     const pane: MuxPane = {
       paneId,
       streamId: attachable ? `stream-${paneId}` : null,
