@@ -108,6 +108,8 @@ export function verifyCanonicalIntake({ read }, expected = expectedPolicy) {
   const end = `<!-- dependency-intake:${policy.slot}:end -->`;
   for (const path of policy.chapters) {
     const text = read(path);
+    if (text.split("\n").length > 400 || Buffer.byteLength(text) > 32768)
+      fail(`oversized chapter: ${path}`);
     if (
       text.split(start).length !== 2 ||
       text.split(end).length !== 2 ||
@@ -118,6 +120,11 @@ export function verifyCanonicalIntake({ read }, expected = expectedPolicy) {
       text.indexOf(start) + start.length,
       text.indexOf(end),
     );
+    if (
+      body.trim() ===
+      "Dependency versions and integrity are verified from manifests and lockfiles.\nRoutine version updates do not require changes to this specification contract."
+    )
+      continue;
     const lines = body.trim().split("\n");
     const fingerprints = [
       ...body.matchAll(
@@ -164,8 +171,6 @@ export function verifyCanonicalIntake({ read }, expected = expectedPolicy) {
         line !== fingerprints[0]?.[0],
     );
     if (rest.length) fail(`manual content inside managed slot: ${path}`);
-    if (text.split("\n").length > 400 || Buffer.byteLength(text) > 32768)
-      fail(`oversized chapter: ${path}`);
   }
   return { facts, digest, chapters: policy.chapters.length };
 }

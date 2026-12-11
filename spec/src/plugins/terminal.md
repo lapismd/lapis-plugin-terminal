@@ -113,9 +113,8 @@ Current source registry coordinates are independently guarded for every first-pa
 
 <!-- dependency-intake:framework-registry:start -->
 
-Current registry dependency coordinates; qualification remains separate.
-
-Manifest, peer and integrity facts SHA256: `da7335ea16448162ae6c2f567efc240dac87825d2ccc7ed8854ca64f8e29c004`.
+Dependency versions and integrity are verified from manifests and lockfiles.
+Routine version updates do not require changes to this specification contract.
 
 <!-- dependency-intake:framework-registry:end -->
 

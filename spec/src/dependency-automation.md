@@ -14,18 +14,7 @@ the tagged publisher retain their independent release and authority gates.
 
 <!-- dependency-intake:framework-registry:start -->
 
-Current registry dependency coordinates; qualification remains separate.
-
-Manifest, peer and integrity facts SHA256: `da7335ea16448162ae6c2f567efc240dac87825d2ccc7ed8854ca64f8e29c004`.
-
-<!-- prettier-ignore -->
-| Manifest | Dependency | Range | Locked version |
-| --- | --- | --- | --- |
-| `package.json (devDependencies)` | `@lapis-notes/api` | `0.6.5` | `0.6.5` |
-| `package.json (devDependencies)` | `@lapis-notes/ui` | `0.2.5` | `0.2.5` |
-| `package.json (devDependencies)` | `@lapismd/design-core` | `0.13.4` | `0.13.4` |
-| `package.json (devDependencies)` | `@lapismd/spec-validator` | `0.2.1` | `0.2.1` |
-| `package.json (peerDependencies)` | `@lapis-notes/api` | `^0.2.4 \|\| ^0.4.0 \|\| ^0.6.0` | `Peer support` |
-| `package.json (peerDependencies)` | `@lapismd/design-core` | `^0.12.3 \|\| ^0.13.0` | `Peer support` |
+Dependency versions and integrity are verified from manifests and lockfiles.
+Routine version updates do not require changes to this specification contract.
 
 <!-- dependency-intake:framework-registry:end -->

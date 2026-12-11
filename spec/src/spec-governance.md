@@ -2,12 +2,12 @@
 
 ## Requirements
 
-| ID           | Requirement                                                                                                                                            |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| LPT-SPEC-001 | `spec/src` MUST remain the canonical standalone specification and MUST build with mdBook.                                                              |
-| LPT-SPEC-002 | Protected package, manifest, source, agent-guidance, and validation changes MUST update an owning canonical chapter in the same Jujutsu change.        |
-| LPT-SPEC-003 | Every normative requirement ID MUST be unique and MUST have exactly one verification row.                                                              |
-| LPT-SPEC-004 | Published package manifests MUST use portable semver ranges and MUST NOT contain `workspace:`, `link:`, `file:`, or machine-specific dependency paths. |
+| ID           | Requirement                                                                                                                                                                                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| LPT-SPEC-001 | `spec/src` MUST remain the canonical standalone specification and MUST build with mdBook.                                                                                                                                                                                                        |
+| LPT-SPEC-002 | Protected package, manifest, source, agent-guidance, and validation changes MUST update an owning canonical chapter in the same Jujutsu change. Existing dependency version updates and lockfiles MAY omit canonical edits for any author on PRs and main; all functional gates remain required. |
+| LPT-SPEC-003 | Every normative requirement ID MUST be unique and MUST have exactly one verification row.                                                                                                                                                                                                        |
+| LPT-SPEC-004 | Published package manifests MUST use portable semver ranges and MUST NOT contain `workspace:`, `link:`, `file:`, or machine-specific dependency paths.                                                                                                                                           |
 
 The shared `@lapismd/spec-validator` package is repository validation tooling,
 not a runtime package. It MUST resolve from npm through the root development
@@ -64,9 +64,8 @@ Current source registry coordinates are independently guarded for every first-pa
 
 <!-- dependency-intake:framework-registry:start -->
 
-Current registry dependency coordinates; qualification remains separate.
-
-Manifest, peer and integrity facts SHA256: `da7335ea16448162ae6c2f567efc240dac87825d2ccc7ed8854ca64f8e29c004`.
+Dependency versions and integrity are verified from manifests and lockfiles.
+Routine version updates do not require changes to this specification contract.
 
 <!-- dependency-intake:framework-registry:end -->
 
