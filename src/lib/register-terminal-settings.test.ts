@@ -37,7 +37,7 @@ const stored = {
   "terminal.cwd": "",
   "terminal.rex.placement": "main",
   "terminal.rex.followActiveWindow": false,
-  "terminal.rex.claimMode": "manual",
+  "terminal.rex.claimMode": "focus",
 };
 
 describe("terminal settings registration (LPT-030)", () => {

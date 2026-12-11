@@ -18,7 +18,10 @@
   } from "./mux-story-scenarios";
   import { muxStoryScreen } from "./mux-story-screens";
 
-  let { scenario }: { scenario: MuxStoryScenario } = $props();
+  let {
+    scenario,
+    claimMode = "manual",
+  }: { scenario: MuxStoryScenario; claimMode?: "manual" | "focus" } = $props();
 
   const selected = untrack(() => scenario);
   const playground = selected === "playground";
@@ -58,7 +61,7 @@
     store,
     sessions: fake.client,
     createRenderer: createGhosttyRenderer,
-    claimMode: () => "manual",
+    claimMode: () => claimMode,
     // Stories accept every close; the play function checks what was asked.
     confirm: async (request) => {
       confirms.push(request.confirmLabel);

@@ -291,6 +291,27 @@ export const OwnedByAnotherClient: Story = {
   },
 };
 
+export const TakesControlOnFocus: Story = {
+  args: { scenario: "foreign", claimMode: "focus" },
+  play: async ({ canvasElement }) => {
+    const canvas = await panes(canvasElement, 1, 1);
+    const pane = canvas.getByTestId("mux-pane");
+    expect(pane).toHaveAttribute("data-ownership", "other");
+    expect(control(canvasElement).resizes).toEqual([]);
+    // Focusing the pane claims it; the renderer then fits and sizes the pane.
+    await userEvent.click(canvas.getByTestId("mux-pane-surface"));
+    await waitFor(() => expect(pane).toHaveAttribute("data-ownership", "self"));
+    await waitFor(() => expect(control(canvasElement).resizes.length).toBeGreaterThan(0));
+    const frame = pane.querySelector<HTMLElement>(".mux-pane-frame")!;
+    const grid = canvas.getByTestId("mux-pane-surface").querySelector("canvas")!;
+    await waitFor(() => {
+      expect(canvas.getByTestId("mux-pane-surface")).not.toHaveAttribute("data-cols");
+      // Fitted, the canvas stays within the pane instead of the 132-column grid.
+      expect(parseFloat(grid.style.width)).toBeLessThanOrEqual(frame.clientWidth);
+    });
+  },
+};
+
 export const WindowHeader: Story = {
   args: { scenario: "two-way" },
   play: async ({ canvasElement }) => {

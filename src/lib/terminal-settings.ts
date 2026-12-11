@@ -25,7 +25,7 @@ export const DEFAULT_TERMINAL_SETTINGS: TerminalPluginSettings = {
   cwd: "",
   rexPlacement: "main",
   rexFollowActiveWindow: false,
-  rexClaimMode: "manual",
+  rexClaimMode: "focus",
 };
 
 function pick<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
