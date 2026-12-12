@@ -39,6 +39,7 @@ vi.mock("@lapis-notes/api", () => {
     }
     registerSettingsSection(definition: { section: { id: string; sourcePluginId?: string } }) {
       this.app.sections.push(definition.section);
+      this.register(() => this.app.sections.splice(this.app.sections.indexOf(definition.section), 1));
     }
     addRibbonIcon(icon: string) {
       this.app.ribbon.push(icon);
@@ -166,6 +167,10 @@ async function boot(
   return booted;
 }
 
+const appearanceCommands = ["command-palette", "change-session", "rename-session", "rename-tab",
+  "remote-host", "new-session", "new-tab", "show-activity", "change-cursor", "change-font", "increase-font",
+  "decrease-font", "reset-font", "tabs-above", "tabs-below", "tabs-left", "tabs-right",
+  "group-activity-session", "group-activity-status", "plugin-settings"];
 const commandIds = (app: FakeAppShape) => [...app.commands.keys()];
 
 class HostRex extends TerminalMuxPlugin {
@@ -185,6 +190,12 @@ afterEach(async () => {
 });
 
 describe("TerminalMuxPlugin (LPT-042)", () => {
+  it("registers the inline palette and appearance settings for standalone Rex", async () => {
+    const { app } = await boot([HostRex]);
+    expect(commandIds(app)).toContain("rex:command-palette");
+    expect(app.sections.map(section => section.id)).toContain("rex");
+  });
+
   it("registers only the Rex features under its own identity", async () => {
     const { app, plugins } = await boot([HostRex]);
     const plugin = plugins[0] as TerminalMuxPluginType;
@@ -194,15 +205,30 @@ describe("TerminalMuxPlugin (LPT-042)", () => {
     expect(app.workspace.viewCreator(TERMINAL_VIEW_TYPE)).toBeUndefined();
     const ids = commandIds(app);
     expect(ids.filter((id) => id.startsWith("rex:")).sort()).toEqual(
-      MUX_COMMAND_IDS.map((id) => `rex:${id}`).sort(),
+      [...MUX_COMMAND_IDS, ...appearanceCommands].map((id) => `rex:${id}`).sort(),
     );
     expect(ids.some((id) => id.startsWith("terminal:"))).toBe(false);
     // No ribbon, no plain terminal seed, and only the Rex hosts section here.
     expect(app.ribbon).toEqual([]);
     expect(app.seeds).toBe(0);
     expect(app.sections).toEqual([
+      expect.objectContaining({ id: "rex", sourcePluginId: "rex" }),
       expect.objectContaining({ id: REX_HOSTS_SECTION_ID, sourcePluginId: "rex" }),
     ]);
+  });
+
+  it.each([HostTerminal, HostRex])("restores appearance and cleans up the owning registrations", async (PluginClass) => {
+    const {app, plugins} = await boot([PluginClass]);
+    const first = plugins[0] as HostTerminal | HostRex;
+    await Promise.all([first.terminalUI.preferences.set("size", 14), first.updateSettings({rexPlacement:"bottom"})]);
+    await first.unload();
+    expect(app.sections).toHaveLength(0);
+    expect(commandIds(app)).toHaveLength(0);
+    const restored = new PluginClass(app as unknown as App);
+    plugins.splice(0,1,restored);
+    await restored.load();
+    expect(restored.getSettings().rexPlacement).toBe("bottom");
+    expect(restored.terminalUI.preferences.values.size).toBe(14);
   });
 
   it("persists only Rex settings and takes shell and cwd from the host", async () => {
@@ -253,7 +279,7 @@ describe("one terminal-mux owner per App (LPT-043)", () => {
     expect(ids).toContain("terminal:rex-attach-session");
     expect(ids).toContain("terminal:new");
     expect(ids.some((id) => id.startsWith("rex:"))).toBe(false);
-    expect(app.sections.map((section) => section.sourcePluginId)).toEqual(["terminal"]);
+    expect(app.sections.map((section) => section.sourcePluginId)).toEqual(["terminal", "terminal"]);
     expect(notices.some((text) => text.includes('"rex"'))).toBe(true);
   });
 
@@ -264,7 +290,7 @@ describe("one terminal-mux owner per App (LPT-043)", () => {
     expect(ids).toContain("terminal:new");
     expect(ids).toContain("terminal:open-terminal");
     expect(ids.some((id) => id.startsWith("terminal:rex-"))).toBe(false);
-    expect(app.sections.map((section) => section.sourcePluginId)).toEqual(["rex"]);
+    expect(app.sections.map((section) => section.sourcePluginId)).toEqual(["rex", "rex", "terminal"]);
     expect(app.ribbon).toEqual(["square-terminal"]);
     expect(app.workspace.viewCreator(TERMINAL_VIEW_TYPE)).toBeTruthy();
     expect(notices.some((text) => text.includes('"terminal"'))).toBe(true);
@@ -277,7 +303,7 @@ describe("one terminal-mux owner per App (LPT-043)", () => {
     expect(ids).toContain("terminal:new");
     expect(ids).toContain("terminal:open-terminal");
     expect(app.workspace.viewCreator(TERMINAL_MUX_VIEW_TYPE)).toBeTruthy();
-    expect(app.sections.map((section) => section.id)).toEqual([REX_HOSTS_SECTION_ID]);
+    expect(app.sections.map((section) => section.id)).toEqual(["terminal", REX_HOSTS_SECTION_ID]);
     expect(app.ribbon).toEqual(["square-terminal"]);
     expect(app.seeds).toBe(1);
     expect(notices).toEqual([]);

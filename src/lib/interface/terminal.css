@@ -1,0 +1,652 @@
+@scope (.terminal-workspace) {
+  :scope {
+    --ink: var(--ui-workspace-foreground, #252528);
+    --paper: var(--ui-workspace-background, #fafafa);
+    --line: color-mix(in srgb, var(--ink) 14%, transparent);
+    --muted-ink: color-mix(in srgb, var(--ink) 72%, var(--paper));
+    --wash: color-mix(in srgb, var(--ink) 5%, var(--paper));
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--ink);
+    background: var(--wash);
+    font-family: var(--ui-workspace-font-sans);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  :scope *,
+  :scope {
+    box-sizing: border-box;
+  }
+  :scope [hidden] {
+    display: none !important;
+  }
+  :scope :is(button, input, select) {
+    font: inherit;
+    color: inherit;
+  }
+  :scope button {
+    cursor: pointer;
+  }
+  :scope button:focus-visible,
+  :scope input:focus-visible,
+  :scope select:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .terminal-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    min-height: 42px;
+    flex: none;
+    min-width: 0;
+  }
+  .terminal-bar button,
+  .terminal-tab,
+  :scope .icon {
+    background: transparent;
+    border: 0;
+  }
+  :scope .icon,
+  .session-button,
+  .terminal-tab,
+  .bar-actions,
+  .tiles {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  :scope .icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    --ui-workspace-icon-size: 16px;
+  }
+  :scope .icon:hover,
+  .session-button:hover {
+    background: var(--line);
+  }
+  .session-button {
+    gap: 6px;
+    flex: none;
+    padding: 5px 8px;
+    border-radius: 7px;
+    font-weight: 550;
+  }
+  .terminal-tabs {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    overflow: auto;
+    min-width: 0;
+    flex: 1;
+    scrollbar-width: thin;
+  }
+  .terminal-tab {
+    gap: 7px;
+    min-width: 66px;
+    max-width: 220px;
+    flex: 0 0 auto;
+    border-radius: 999px;
+    padding: 5px 12px;
+    min-height: 30px;
+  }
+  .terminal-tabs.fill .terminal-tab {
+    flex: 1;
+  }
+  .terminal-tab.active {
+    background: var(--paper);
+    box-shadow:
+      0 1px 3px #0003,
+      inset 0 0 0 1px var(--line);
+  }
+  .terminal-tab:not(.active):hover {
+    background: var(--line);
+  }
+  .tab-label {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .tiles {
+    isolation: isolate;
+    padding-inline: 2px;
+  }
+  .tiles.mono {
+    filter: grayscale(1);
+  }
+  .tile {
+    --ui-workspace-icon-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 23px;
+    height: 18px;
+    border: 1px solid #fffb;
+    border-radius: 5px;
+    background: linear-gradient(145deg, #484d55, #242833);
+    color: white;
+    box-shadow: 0 0 0 0.5px #0003;
+    transform: rotate(-4deg);
+  }
+  .tile + .tile {
+    margin-left: -16px;
+    transform: rotate(3deg);
+  }
+  .tile[data-app="zsh"],
+  .tile[data-app="fish"] {
+    color: #89ee96;
+  }
+  .tile[data-app="codex"],
+  .tile[data-app="go"] {
+    background: #247bb3;
+  }
+  .tile[data-app="claude-code"],
+  .tile[data-app="cargo"] {
+    background: #af563d;
+  }
+  .tile[data-app="nvim"],
+  .tile[data-app="node"] {
+    background: #32634c;
+  }
+  .terminal-body {
+    min-height: 0;
+    min-width: 0;
+    flex: 1;
+    display: flex;
+  }
+  .terminal-body > * {
+    width: 100%;
+  }
+  .plain-shell {
+    container: terminal-pane / size;
+    position: relative;
+    flex-direction: column;
+    overflow: hidden;
+    --mux-window-border: color-mix(
+      in srgb,
+      var(--ui-workspace-border, currentColor) 80%,
+      transparent
+    );
+    --terminal-surface-top-inset: 0px;
+  }
+  .plain-shell > .terminal-panel {
+    flex: 1;
+    height: auto;
+  }
+  .plain-pane-title {
+    margin-inline-end: auto;
+  }
+  :scope[data-position="Top"] .terminal-shell {
+    padding-top: 4px;
+  }
+  :scope .overlay {
+    --ui-popover-padding: 0;
+    --ui-popover-gap: 0;
+    --ui-popover-background: var(--paper);
+    border-radius: 13px;
+    font: inherit;
+    border: 1px solid var(--line);
+    box-shadow:
+      0 14px 44px #0002,
+      0 2px 8px #0002;
+    overflow: hidden;
+  }
+  .panel-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px 8px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .overlay h2,
+  .overlay h3 {
+    color: var(--ink);
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .overlay {
+    --ui-command-view-shortcut-background: transparent;
+    --ui-command-view-list-max-height: min(380px, 50dvh);
+  }
+  .activity-list {
+    overflow: auto;
+    min-height: 0;
+  }
+  .activity-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+  }
+  .activity-row small,
+  .filter {
+    color: var(--muted-ink);
+    font-size: 12px;
+  }
+  .activity-row:hover:enabled small {
+    color: inherit;
+  }
+  .activity-row span small {
+    display: block;
+  }
+  .record {
+    padding: 12px;
+  }
+  .activity-list {
+    padding: 4px 7px 7px;
+    max-height: 58vh;
+  }
+  .activity-row span:nth-child(2) {
+    flex: 1;
+  }
+  .activity-icon {
+    background: var(--wash);
+    padding: 4px;
+    border-radius: 5px;
+    color: var(--ink);
+    display: flex;
+  }
+  .filter {
+    padding: 7px 12px;
+    border-top: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .nothing,
+  .offline {
+    padding: 8px 12px;
+  }
+
+  @media (max-width: 540px) {
+    .terminal-tab {
+      max-width: 125px;
+    }
+    .terminal-bar {
+      gap: 2px;
+    }
+    .session-button {
+      padding: 4px;
+    }
+  }
+
+  .terminal-shell {
+    --ui-shell-height: 100%;
+    --ui-shell-main-block-inset: 0px;
+    --ui-shell-main-border: 0;
+    --ui-shell-main-shadow: none;
+    --ui-shell-main-radius: 0px;
+    --mux-window-body-padding: 0;
+    padding: 0.5rem;
+    min-height: 0;
+    flex: 1;
+  }
+  .shell-panes {
+    min-width: 0;
+    min-height: 0;
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+  }
+  .terminal-bar {
+    width: 100%;
+  }
+
+  .vertical .bar-actions .icon[aria-pressed="true"] {
+    background: var(--sidebar-accent);
+    color: var(--sidebar-accent-foreground);
+  }
+  .vertical .bar-actions {
+    justify-content: flex-start;
+  }
+  .vertical .session-button,
+  .vertical .terminal-tab {
+    justify-content: flex-start;
+  }
+  .vertical .terminal-tabs {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .vertical .terminal-tabs .terminal-tab {
+    max-width: none;
+    flex: 0 0 auto;
+    border-radius: 7px;
+    text-align: left;
+  }
+  .vertical[data-side="left"] .terminal-tab > .mux-activity {
+    margin-inline-start: auto;
+  }
+  .vertical .tab-label small {
+    display: block;
+    font-size: 11px;
+    color: var(--muted-ink);
+  }
+  .group-heading {
+    padding: 8px 10px 4px;
+    color: var(--muted-ink);
+    font-size: 12px;
+  }
+  .vertical .activity-list {
+    flex: 1;
+    max-height: none;
+  }
+
+  :scope .overlay {
+    width: min(330px, calc(100vw - 60px));
+    --ui-command-view-background: var(--paper);
+    --ui-command-view-gap: 0px;
+    --ui-command-view-item-radius: 10px;
+    --ui-command-view-list-padding: 5px;
+    --ui-command-view-list-max-height: min(450px, calc(100dvh - 195px));
+  }
+  .rex-command [data-ui-part="input-wrapper"] {
+    height: 30px;
+    overflow: hidden;
+    margin: 5px;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: var(--wash);
+  }
+  .rex-command [data-ui-part="input-wrapper"] > [data-ui-part="input-group"] {
+    max-height: 100%;
+    border-radius: inherit;
+  }
+  .rex-command [data-ui-part="input-wrapper"] input {
+    max-height: 100%;
+    font: inherit;
+  }
+  :scope .rex-command-row {
+    min-height: 28px;
+    padding: 4px 10px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "label shortcut";
+    gap: 0;
+  }
+  .rex-command-row [data-ui-part="item-label"] {
+    font: inherit;
+    line-height: 20px;
+  }
+  .command-trailing {
+    grid-area: shortcut;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    --ui-workspace-icon-size: 13px;
+  }
+  .command-trailing [data-ui-part="shortcut"] {
+    background: none;
+    border: 0;
+    padding: 0;
+    letter-spacing: normal;
+    font: inherit;
+    color: inherit;
+    opacity: 1;
+  }
+  .command-group-label {
+    padding: 10px 12px 6px;
+    color: var(--muted-ink);
+    font-size: 12px;
+    font-weight: 550;
+  }
+  :scope .context-chip {
+    height: 21px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: var(--line);
+    color: var(--ink);
+    font-size: 12px;
+  }
+  .rex-command [data-ui-part="footer"] {
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 8px 12px;
+    font-size: 11px;
+  }
+  [data-ui-part="footer"] kbd {
+    margin-left: 3px;
+    padding: 1px 4px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font: inherit;
+  }
+
+  .host-actions {
+    display: flex;
+    gap: 2px;
+  }
+  .vertical .host-actions {
+    align-self: flex-end;
+  }
+  :scope .record {
+    display: flex;
+    gap: 8px;
+  }
+
+  .rex-window-strip {
+    flex: none;
+    width: 100%;
+  }
+  :scope[data-position="Top"] .rex-window-strip {
+    --mux-header-padding-end: 0px;
+  }
+  .terminal-shell {
+    --ui-shell-toolbar-padding-inline: 0px;
+    --ui-shell-toolbar-padding-block: 0px;
+  }
+  .rex-window-strip .bar-actions {
+    margin-inline-start: auto;
+  }
+
+  :scope .activity-popover {
+    width: min(300px, calc(100vw - 32px));
+    padding: 5px;
+  }
+  .activity-list {
+    padding: 0;
+  }
+  .activity-list h3 {
+    margin: 0;
+    padding: 5px 10px 8px;
+    color: var(--muted-ink);
+    font-size: 11px;
+  }
+  .activity-row {
+    min-height: 44px;
+    padding: 4px 12px 4px 10px;
+    gap: 8px;
+    border-radius: 10px;
+  }
+  .activity-row small {
+    color: var(--muted-ink);
+  }
+  .activity-row:focus,
+  .activity-row:hover:enabled {
+    background: var(--ui-command-view-item-selected-background, var(--muted));
+    color: var(--ui-command-view-item-selected-foreground, var(--foreground));
+    outline: none;
+  }
+  .activity-row:focus small {
+    color: inherit;
+  }
+  .activity-icon {
+    padding: 0;
+    background: transparent;
+    --ui-workspace-icon-size: 20px;
+  }
+  .activity-time {
+    align-self: flex-end;
+  }
+  .activity-filter {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 5px;
+    padding-inline: 8px;
+    border-radius: 99px;
+    background: var(--wash);
+  }
+  .activity-filter input {
+    min-width: 0;
+    height: 30px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .host-actions {
+    width: 100%;
+    align-items: center;
+  }
+  .host-actions > :first-child {
+    margin-inline-end: auto;
+  }
+  .bar-actions.reverse {
+    flex-direction: row-reverse;
+  }
+
+  :scope .command-dialog {
+    border-radius: 15px;
+    padding: 0;
+    gap: 0;
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  :scope [data-ui-part="dialog-overlay"] {
+    --ui-dialog-overlay-background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  :scope .command-dialog {
+    animation: none;
+    transition: none;
+  }
+  :scope[data-palette-positioned="true"] .command-dialog {
+    top: max(8px, calc(50% - var(--palette-start-height) / 2));
+    translate: -50% 0;
+    max-height: calc(100dvh - max(8px, 50dvh - var(--palette-start-height) / 2) - 8px);
+    overflow-y: auto;
+  }
+  .rename-field {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin: 5px;
+    padding-inline: 5px;
+    height: 30px;
+    border-radius: 12px;
+    background: var(--wash);
+  }
+  .rename-field .context-chip {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    font-weight: 600;
+  }
+  .rename-field input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    outline: none;
+    border: none;
+    box-shadow: none;
+    background: transparent;
+  }
+  .rename-command p {
+    margin: 0;
+    padding: 15px 6px;
+    text-align: center;
+    color: var(--muted-ink);
+  }
+
+  .corner-toggle {
+    display: flex;
+    align-items: center;
+    height: 36px;
+    position: absolute;
+    z-index: 3;
+    inset-block-start: 8px;
+  }
+  .corner-toggle[data-side="left"] {
+    inset-inline-start: 12px;
+  }
+  .corner-toggle[data-side="right"] {
+    inset-inline-end: 12px;
+  }
+  :scope .vertical [data-ui-part="sidebar-header"] {
+    display: flex;
+    align-items: center;
+    height: 36px;
+    padding-block: 0;
+    padding-inline: 8px;
+  }
+  :scope .vertical[data-side="left"][data-state="expanded"][data-presentation="inline"] {
+    margin-inline-end: var(--ui-shell-right-sidebar-gap);
+  }
+  :scope[data-position="Left"] .vertical [data-ui-part="sidebar-header"] {
+    padding-inline-start: 40px;
+    justify-content: flex-end;
+  }
+  :scope[data-position="Right"] .vertical [data-ui-part="sidebar-header"] {
+    padding-inline-end: 40px;
+    justify-content: flex-start;
+  }
+  .corner-toggle[data-side="left"][data-closed="true"] ~ .terminal-shell {
+    --mux-header-start-space: 30px;
+  }
+  .corner-toggle[data-side="right"][data-closed="true"] ~ .terminal-shell {
+    --mux-header-end-space: 30px;
+  }
+  /* Only the upper outside leaf in a nested split touches the toggle. */
+  .terminal-shell .mux-split[data-direction="row"] > .mux-split-child:first-child {
+    --mux-header-end-space: 0px;
+  }
+  .terminal-shell .mux-split[data-direction="row"] > .mux-split-child:last-child {
+    --mux-header-start-space: 0px;
+  }
+  .terminal-shell .mux-split[data-direction="column"] > .mux-split-child:last-child,
+  .terminal-shell .mux-window-floating {
+    --mux-header-start-space: 0px;
+    --mux-header-end-space: 0px;
+  }
+
+  :scope[data-smoothing="false"] {
+    --terminal-smoothing: auto;
+    --terminal-osx-smoothing: auto;
+  }
+  /* A short dock already shows the shell name in the tab. Float its close
+   action so the PTY retains the available rows. */
+  @container terminal-pane (max-height: 10rem) {
+    :scope:is([data-position="Top"], [data-position="Bottom"]) .plain-shell .terminal-pane-heading {
+      position: absolute;
+      inset: 0.25rem 0.25rem auto auto;
+      z-index: 1;
+      width: auto;
+      height: auto;
+      padding: 0;
+      opacity: 0;
+    }
+    :scope:is([data-position="Top"], [data-position="Bottom"])
+      .plain-shell:is(:hover, :focus-within)
+      .terminal-pane-heading {
+      opacity: 1;
+    }
+    .plain-shell .terminal-pane-heading > :is(svg, .plain-pane-title) {
+      display: none;
+    }
+  }
+}

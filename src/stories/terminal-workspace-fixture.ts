@@ -1,10 +1,7 @@
-import { getWorkspaceHostBinding } from "@lapis-notes/api/workspace-host";
-import { TerminalPlugin } from "../../lib/terminal-plugin";
-import { createGhosttyRenderer } from "../../lib/renderers/ghostty-engine";
-import type { FakeMuxLayoutSpec } from "../../lib/mux/fake-mux-client";
-import type { MuxProgramState } from "../../lib/mux/mux-types";
-import { bootTerminalWorkspaceDemo } from "../create-terminal-workspace-demo";
-import { ReviewPreferences } from "./review-preferences.svelte";
+import { TerminalPlugin } from "../lib/terminal-plugin";
+import type { FakeMuxLayoutSpec } from "../lib/mux/fake-mux-client";
+import type { MuxProgramState } from "../lib/mux/mux-types";
+import type { bootTerminalWorkspaceDemo } from "./create-terminal-workspace-demo";
 
 const windows = [
   { label: "Feature work", programs: ["zsh", "codex"] },
@@ -26,17 +23,13 @@ function layout(names: string[]): FakeMuxLayoutSpec {
   };
 }
 
-export async function createReviewFixture(
+export async function seedTerminalWorkspace(
   boot: Awaited<ReturnType<typeof bootTerminalWorkspaceDemo>>,
 ) {
   const { app, control } = boot;
   const plugin = app.plugins.plugins.get("terminal");
   if (!(plugin instanceof TerminalPlugin)) throw new Error("Terminal plugin unavailable");
   const context = plugin.mux.context()!;
-  const preferences = new ReviewPreferences();
-  const registration = plugin.registerSettingsSection(preferences.definition());
-  context.confirmPaneClose = () => Boolean(preferences.values.confirmClose);
-  const shell = getWorkspaceHostBinding(app.workspace).controller;
   const states: Record<string, MuxProgramState> = {
     zsh: "done",
     codex: "working",
@@ -50,15 +43,18 @@ export async function createReviewFixture(
     label: "Studio",
     windows: windows.map((w) => ({ label: w.label, layout: layout(w.programs) })),
   });
-  control.seedSession({
+  const remote = plugin.muxFor("build").store()!;
+  const remoteControl = boot.hostsControl.fake("build")!.control;
+  remoteControl.seedSession({
     sessionId: "build",
     label: "Build server",
     windows: [{ label: "Deploy", layout: "npm" }],
   });
   for (const sessionId of ["review", "build"]) {
-    for (const pane of Object.values(control.snapshot(sessionId).panes)) {
+    const source = sessionId === "build" ? remoteControl : control;
+    for (const pane of Object.values(source.snapshot(sessionId).panes)) {
       const state = states[pane.label] ?? (pane.label === "npm" ? "working" : undefined);
-      control.setProgram(sessionId, pane.paneId, {
+      source.setProgram(sessionId, pane.paneId, {
         foreground: { name: pane.label },
         processKnown: true,
         statuses: state
@@ -76,32 +72,7 @@ export async function createReviewFixture(
           : [],
       });
     }
-    await context.store.ensureAttached(sessionId);
+    await (sessionId === "build" ? remote : context.store).ensureAttached(sessionId);
   }
-  plugin.useTestRenderer(async () => {
-    const renderer = await createGhosttyRenderer({
-      fontFamily: preferences.family,
-      fontSize: preferences.sizePx,
-    });
-    const unsubscribe = preferences.subscribe((id) => {
-      if (
-        [
-          "terminal.appearance.size",
-          "terminal.appearance.family",
-          "terminal.appearance.fallback",
-        ].includes(id ?? "")
-      )
-        renderer.setFont?.(preferences.family, preferences.sizePx);
-    });
-    return {
-      ...renderer,
-      dispose() {
-        unsubscribe();
-        renderer.dispose();
-      },
-    };
-  });
-  return { app, plugin, context, preferences, registration, shell };
+  return plugin;
 }
-
-export type Fixture = Awaited<ReturnType<typeof createReviewFixture>>;

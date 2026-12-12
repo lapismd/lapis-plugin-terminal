@@ -6,7 +6,7 @@ import {
 type FakeMuxClientOptions = NonNullable<Parameters<typeof createFakeMuxTerminalClient>[0]>;
 import type { MuxPane } from "../lib/mux/mux-types";
 import type { TerminalSessionClient } from "../lib/terminal-session-fake";
-import { MUX_PLAYGROUND_WINDOWS, MUX_STORY_SESSION, MUX_STORY_WINDOWS } from "./mux-story-scenarios";
+import { MUX_PLAYGROUND_WINDOWS, MUX_STORY_SESSION, MUX_STORY_WINDOWS, type MuxStoryScenario } from "./mux-story-scenarios";
 import { muxStoryScreen } from "./mux-story-screens";
 import { storyPrompt, storyShell } from "./mux-story-shell";
 
@@ -21,12 +21,13 @@ export function createStoryTerminalClient(
   extra: Pick<FakeMuxClientOptions, "location" | "rexHostId" | "hosts"> & {
     /** `explicit` adds `launch` and an `attach` that replays a prompt (LPT-045, LPT-046). */
     launch?: "explicit";
+    scenario?: MuxStoryScenario;
   } = {},
 ): {
   client: TerminalSessionClient;
   control: FakeMuxControl;
 } {
-  const { launch, ...muxOptions } = extra;
+  const { launch, scenario = "playground", ...muxOptions } = extra;
   const fake = createFakeMuxTerminalClient({
     ...muxOptions,
     screen: (pane) =>
@@ -37,10 +38,10 @@ export function createStoryTerminalClient(
   });
   fake.control.seedSession({
     sessionId: MUX_STORY_SESSION,
-    label: "Onboarding",
-    windows: [MUX_STORY_WINDOWS.playground, ...MUX_PLAYGROUND_WINDOWS],
+    label: scenario === "playground" ? "Onboarding" : "work",
+    windows: [MUX_STORY_WINDOWS[scenario], ...(scenario === "playground" ? MUX_PLAYGROUND_WINDOWS : [])],
   });
-  fake.control.seedSession({
+  if (scenario === "playground") fake.control.seedSession({
     sessionId: "story-release",
     label: "Release 2.4",
     windows: [{ label: "deploy", layout: "server" }],

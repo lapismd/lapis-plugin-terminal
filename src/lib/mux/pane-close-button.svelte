@@ -3,7 +3,7 @@
   import { WorkspaceIcon } from "@lapismd/design-core/workspace/icon";
   import { onDestroy } from "svelte";
 
-  let { confirm, lastPane, onclose }: { confirm: boolean; lastPane: boolean; onclose: () => void } =
+  let { confirm, lastPane, onclose, tab = false }: { confirm: boolean; lastPane: boolean; onclose: () => void; tab?: boolean } =
     $props();
   let armed = $state(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -32,9 +32,9 @@
       doc.removeEventListener("keydown", keyboard, true);
     };
   });
-  function activate(event: MouseEvent) {
+  export function activate() {
     if (confirm && !armed) {
-      (event.currentTarget as HTMLButtonElement).focus();
+      button?.focus();
       armed = true;
       timer = setTimeout(cancel, 4000);
       return;
@@ -53,7 +53,9 @@
           {...props}
           bind:this={button}
           type="button"
-          class="mux-pane-action"
+          class={tab ? "mux-window-tab-close" : "mux-pane-action"}
+          tabindex={tab ? -1 : undefined}
+          aria-hidden={tab || undefined}
           data-icon="x"
           aria-label={armed ? instruction : label}
           data-armed={armed}

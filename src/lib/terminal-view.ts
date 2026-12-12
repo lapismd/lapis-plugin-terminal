@@ -1,11 +1,8 @@
-import {
-  TERMINAL_SESSION_OWNER,
-  TerminalSessionOwner,
-} from "./terminal-session-owner";
+import { TERMINAL_SESSION_OWNER, TerminalSessionOwner } from "./terminal-session-owner";
 import { View, type WorkspaceLeaf } from "@lapis-notes/api";
 import { mount, unmount } from "svelte";
 import type { TerminalPlugin } from "./terminal-plugin";
-import TerminalPanel from "./terminal-panel.svelte";
+import TerminalSurface from "./interface/TerminalSurface.svelte";
 import { TERMINAL_VIEW_TYPE } from "./terminal-view-type";
 
 export class TerminalView extends View {
@@ -45,8 +42,7 @@ export class TerminalView extends View {
 
   getState(): Record<string, unknown> {
     const state = { ...super.getState() };
-    if (this.#sessionOwner.sessionId)
-      state.sessionId = this.#sessionOwner.sessionId;
+    if (this.#sessionOwner.sessionId) state.sessionId = this.#sessionOwner.sessionId;
     else delete state.sessionId;
     // A start request belongs to one user action and is never restored.
     delete state.start;
@@ -84,19 +80,23 @@ export class TerminalView extends View {
     this.#stopExit = this.plugin.sessions.onExit((sessionId) => {
       if (sessionId === this.#sessionOwner.sessionId) this.closeOwningLeaf();
     });
-    this.component = mount(TerminalPanel, {
+    this.component = mount(TerminalSurface, {
       target: this.containerEl,
       context: new Map([[TERMINAL_SESSION_OWNER, this.#sessionOwner]]),
       props: {
-        app: this.app,
         plugin: this.plugin,
-        sessionId: this.#sessionOwner.sessionId,
-        onSessionId: (sessionId: string | null) => {
-          if (sessionId) this.#sessionOwner.restore(sessionId);
-          else this.#sessionOwner.forget(this.#sessionOwner.sessionId);
-        },
-        onSessionExit: () => {
-          this.closeOwningLeaf();
+        leaf: this.leaf,
+        plainPanel: {
+          app: this.app,
+          plugin: this.plugin,
+          sessionId: this.#sessionOwner.sessionId,
+          onSessionId: (sessionId: string | null) => {
+            if (sessionId) this.#sessionOwner.restore(sessionId);
+            else this.#sessionOwner.forget(this.#sessionOwner.sessionId);
+          },
+          onSessionExit: () => {
+            this.closeOwningLeaf();
+          },
         },
       },
     }) as Record<string, unknown>;

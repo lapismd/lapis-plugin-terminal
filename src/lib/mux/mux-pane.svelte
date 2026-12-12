@@ -2,6 +2,7 @@
   import * as Tooltip from "@lapismd/design-core/shadcn/tooltip";
   import { WorkspaceIcon } from "@lapismd/design-core/workspace/icon";
   import { canFloatPane, containsPane, findWindowOfPane, windowPaneIds } from "./mux-layout";
+  import "../interface/terminal-pane.css";
   import PaneCloseButton from "./pane-close-button.svelte";
   import { untrack } from "svelte";
   import { attachMuxPaneStream } from "./mux-pane-stream";
@@ -404,11 +405,6 @@
     color: var(--ui-workspace-view-foreground);
   }
 
-  .mux-pane--docked {
-    border: 1px solid var(--mux-window-border, var(--ui-workspace-border, transparent));
-    border-radius: var(--mux-window-radius, 12px);
-  }
-
   /* Like Rex, inactive panes (header included) recede behind one grey veil. */
   .mux-pane:not(.mux-pane--focused)::after {
     content: "";
@@ -424,21 +420,6 @@
   /* Placeholder text stays readable (WCAG AA) while it recedes. */
   .mux-pane:not(.mux-pane--focused) .mux-pane-placeholder {
     opacity: 0.72;
-  }
-
-  .mux-pane-header {
-    display: flex;
-    flex: 0 0 auto;
-    align-items: center;
-    gap: 0.375rem;
-    min-width: 0;
-    height: 2.25rem;
-    padding-block: 0;
-    padding-inline: calc(0.875rem + var(--mux-header-start-space, 0px)) calc(0.375rem + var(--mux-header-end-space, 0px));
-    font-size: 0.8125rem;
-    color: var(--ui-workspace-muted-foreground, currentColor);
-    user-select: none;
-    --ui-workspace-icon-size: 1rem;
   }
 
   .mux-pane--focused .mux-pane-header {
@@ -521,37 +502,6 @@
     opacity: 1;
   }
 
-  :where(.mux-pane-header) :global(.mux-pane-action) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.75rem;
-    height: 1.75rem;
-    padding: 0;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    color: inherit;
-    cursor: pointer;
-  }
-
-  /* Lucide's x covers only the middle half of its grid, while the other
-     header glyphs span three quarters; enlarge it to the same optical size
-     and keep the stroke at the shared weight. */
-  :where(.mux-pane-header) :global(.mux-pane-action[data-icon="x"]) {
-    --ui-workspace-icon-size: 1.375rem;
-  }
-
-  :where(.mux-pane-header) :global(.mux-pane-action[data-icon="x"] svg) {
-    /* Stroke is in viewBox units: 2 × 16/22 keeps the 16px icons' weight. */
-    stroke-width: 1.4545;
-  }
-
-  :where(.mux-pane-header) :global(.mux-pane-action:hover) {
-    background: var(--ui-workspace-panel-action-hover-background, var(--ui-workspace-muted, transparent));
-    color: var(--ui-workspace-panel-action-hover-foreground, inherit);
-  }
-
   /* Active zoom or float state: accented, like the Rex app. */
   .mux-pane-action--pressed,
   .mux-pane-action--pressed:hover {
@@ -592,8 +542,8 @@
   .mux-pane-surface {
     position: relative;
     /* Grayscale smoothing keeps canvas glyphs at native stroke weight. */
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+    -webkit-font-smoothing: var(--terminal-smoothing, antialiased);
+    -moz-osx-font-smoothing: var(--terminal-osx-smoothing, grayscale);
     width: 100%;
     height: 100%;
     min-width: 0;

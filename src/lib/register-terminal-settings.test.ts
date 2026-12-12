@@ -1,108 +1,50 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_TERMINAL_SETTINGS, type TerminalPluginSettings } from "./terminal-settings";
+import { describe, expect, it, vi } from "vitest";
+import type { PluginSettingsDefinition } from "@lapis-notes/api";
+import { TerminalPreferences } from "./interface/terminal-preferences.svelte";
+import { registerRexSettings, registerTerminalSettings } from "./register-terminal-settings";
+import { DEFAULT_TERMINAL_SETTINGS, parseTerminalPluginSettings } from "./terminal-settings";
 
-const host = vi.hoisted(() => ({
-  values: {} as Record<string, unknown>,
-  update: vi.fn(() => true),
-  sections: [] as Array<{ id: string; sourcePluginId?: string; fields: Array<{ id: string }> }>,
-  change: null as ((event: { id?: string }) => void) | null,
-}));
-
-vi.mock("@lapis-notes/api/workspace-host", () => ({
-  getWorkspaceHostBinding: () => ({
-    controller: {
-      registerSettingsSection: (section: (typeof host.sections)[number]) => {
-        host.sections.push(section);
-        return () => {};
+describe.each(["terminal", "rex"])("%s declarative settings", (id) => {
+  it("keeps the existing setting IDs, hydrates without writes and edits only the selected value", async () => {
+    let settings = { ...DEFAULT_TERMINAL_SETTINGS, rexFollowActiveWindow: true };
+    const preferences = new TerminalPreferences(id);
+    const writeAppearance = vi.fn(async () => {});
+    preferences.load({ size: 14 }, writeAppearance);
+    const updateSettings = vi.fn(async (patch) => {
+      settings = parseTerminalPluginSettings({ ...settings, ...patch });
+    });
+    let definition!: PluginSettingsDefinition;
+    const host = {
+      id,
+      terminalUI: { preferences },
+      getSettings: () => settings,
+      updateSettings,
+      registerSettingsSection(value: PluginSettingsDefinition) {
+        definition = value;
       },
-      settings: {
-        getSnapshot: () => ({ values: host.values }),
-        update: host.update,
-        on: (_name: string, listener: (event: { id?: string }) => void) => {
-          host.change = listener;
-          return {};
-        },
-        offref: () => {},
-      },
-    },
-  }),
-}));
-
-const { registerRexSettings, registerTerminalSettings, REX_SETTINGS_SECTION_ID } = await import(
-  "./register-terminal-settings"
-);
-
-function register(settings: TerminalPluginSettings) {
-  registerTerminalSettings({
-    id: "terminal",
-    app: { workspace: {} },
-    getSettings: () => settings,
-    register: () => {},
-    updateSettings: async () => {},
-  } as never);
-}
-
-const stored = {
-  "terminal.shell": "",
-  "terminal.cwd": "",
-  "terminal.rex.placement": "main",
-  "terminal.rex.followActiveWindow": false,
-  "terminal.rex.claimMode": "focus",
-};
-
-describe("terminal settings registration (LPT-030)", () => {
-  beforeEach(() => {
-    host.update.mockClear();
-    host.values = { ...stored };
-    host.sections = [];
-    host.change = null;
-  });
-
-  it("keeps the Terminal section and its setting IDs", () => {
-    register(DEFAULT_TERMINAL_SETTINGS);
-    expect(host.sections).toHaveLength(1);
-    expect(host.sections[0]).toMatchObject({ id: "terminal", sourcePluginId: "terminal" });
-    expect(host.sections[0]!.fields.map((field) => field.id)).toEqual(Object.keys(stored));
-  });
-
-  it("registers only Rex fields in the standalone Rex section (LPT-042)", async () => {
-    host.values = {};
-    const updates: unknown[] = [];
-    registerRexSettings({
-      id: "rex",
-      app: { workspace: {} },
-      getSettings: () => DEFAULT_TERMINAL_SETTINGS,
-      register: () => {},
-      updateSettings: async (patch: unknown) => {
-        updates.push(patch);
-      },
-    } as never);
-    expect(host.sections[0]).toMatchObject({ id: REX_SETTINGS_SECTION_ID, sourcePluginId: "rex" });
-    expect(host.sections[0]!.fields.map((field) => field.id)).toEqual([
-      "rex.placement",
-      "rex.followActiveWindow",
-      "rex.claimMode",
-    ]);
-    expect(host.update.mock.calls).toEqual([
-      ["rex.placement", "main"],
-      ["rex.followActiveWindow", false],
-      ["rex.claimMode", "focus"],
-    ]);
-    host.values = { "rex.placement": "bottom", "rex.followActiveWindow": true, "rex.claimMode": "x" };
-    host.change?.({ id: "terminal.shell" });
-    host.change?.({ id: "rex.placement" });
-    expect(updates).toEqual([
-      { ...DEFAULT_TERMINAL_SETTINGS, rexPlacement: "bottom", rexFollowActiveWindow: true },
-    ]);
-  });
-
-  it("writes nothing at startup when the host already holds the values", () => {
-    register(DEFAULT_TERMINAL_SETTINGS);
-    expect(host.update).not.toHaveBeenCalled();
-  });
-
-  it("writes only the values that differ", () => {
-    register({ ...DEFAULT_TERMINAL_SETTINGS, shell: "/bin/zsh" });
-    expect(host.update).toHaveBeenCalledExactlyOnceWith("terminal.shell", "/bin/zsh");
+    };
+    (id === "rex" ? registerRexSettings : registerTerminalSettings)(host as never);
+    expect(definition.section).toMatchObject({ id, sourcePluginId: id });
+    const prefix = id === "terminal" ? "terminal.rex." : "rex.";
+    const fields = definition.section.fields!.flatMap((field) =>
+      field.type === "group" && "fields" in field ? field.fields.map((child) => child.id) : [],
+    );
+    expect(fields).toEqual(
+      expect.arrayContaining(
+        ["placement", "followActiveWindow", "claimMode"].map((key) => prefix + key),
+      ),
+    );
+    expect(fields.includes("terminal.shell")).toBe(id === "terminal");
+    expect(fields.includes("terminal.cwd")).toBe(id === "terminal");
+    expect(updateSettings).not.toHaveBeenCalled();
+    expect(writeAppearance).not.toHaveBeenCalled();
+    expect(definition.source.get(id + ".appearance.size")).toBe(14);
+    expect(definition.source.get(prefix + "followActiveWindow")).toBe(true);
+    await definition.source.set(prefix + "placement", "bottom");
+    expect(updateSettings).toHaveBeenCalledExactlyOnceWith({ rexPlacement: "bottom" });
+    expect(settings.rexFollowActiveWindow).toBe(true);
+    await definition.source.set(id + ".appearance.size", 16);
+    expect(writeAppearance).toHaveBeenCalledOnce();
+    expect(definition.source.get(id + ".appearance.size")).toBe(16);
   });
 });

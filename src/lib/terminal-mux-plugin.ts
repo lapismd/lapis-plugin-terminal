@@ -1,3 +1,4 @@
+import { TerminalInterface } from "./interface/terminal-interface";
 import {
   Plugin,
   type App,
@@ -67,6 +68,8 @@ type StoredRexSettings = Pick<
  * load it beside `TerminalPlugin`: `terminal-mux` has one owner (LPT-043).
  */
 export class TerminalMuxPlugin extends Plugin implements TerminalMuxPluginHost {
+  readonly terminalUI = new TerminalInterface(this);
+  #appearance?: TerminalAppearanceOptions;
   #sessions: TerminalSessionClient;
   readonly #sessionDefaults: (() => TerminalMuxSessionDefaults) | undefined;
   #settingsStore = createTerminalSettingsStore();
@@ -92,6 +95,7 @@ export class TerminalMuxPlugin extends Plugin implements TerminalMuxPluginHost {
     this.#sessions = sessions ?? hostBridgeTerminalSessionClient();
     this.#sessionDefaults = options.sessionDefaults;
     const appearance = options.appearance;
+    this.#appearance = appearance;
     this.#rendererFactory = () => createGhosttyRenderer(appearance);
   }
 
@@ -122,7 +126,8 @@ export class TerminalMuxPlugin extends Plugin implements TerminalMuxPluginHost {
     this.#settingsStore.replace({ ...this.#settingsStore.settings, ...patch });
     const { rexPlacement, rexFollowActiveWindow, rexClaimMode } = this.#settingsStore.settings;
     const stored: StoredRexSettings = { rexPlacement, rexFollowActiveWindow, rexClaimMode };
-    await this.saveData(stored);
+    if (Object.keys(patch).length) this.terminalUI.preferences.notify();
+    await this.terminalUI.persist(stored);
   }
 
   onHostChange(listener: () => void): () => void {
@@ -148,7 +153,7 @@ export class TerminalMuxPlugin extends Plugin implements TerminalMuxPluginHost {
   }
 
   createRenderer(): Promise<TerminalRenderer> {
-    return this.#rendererFactory();
+    return this.terminalUI.renderer(this.#rendererFactory, this.#appearance);
   }
 
   async onload(): Promise<void> {
@@ -162,7 +167,8 @@ export class TerminalMuxPlugin extends Plugin implements TerminalMuxPluginHost {
     this.register(() => this.#workspaces.dispose());
     // Another plugin already owns Rex windows (LPT-043).
     if (!claimMuxView(this)) return;
-    registerRexSettings(this);
+    this.terminalUI.load(stored?.appearance, () => this.updateSettings({}), true, this.#appearance);
+    this.terminalUI.settings = registerRexSettings(this);
     registerRexHostsSettings(this);
     this.registerView(
       TERMINAL_MUX_VIEW_TYPE,
@@ -171,6 +177,8 @@ export class TerminalMuxPlugin extends Plugin implements TerminalMuxPluginHost {
     );
     registerMuxCommands(this);
   }
+
+  async onunload(): Promise<void> { await this.terminalUI.drain(); }
 
   /** Open one `terminal-mux` leaf for a provider window (LPT-023). */
   openMuxLeaf(

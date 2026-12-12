@@ -10,14 +10,13 @@ import type { FakeMuxHostsControl } from "../lib/mux/fake-mux-hosts";
 import { REX_HOSTS_SECTION_ID } from "../lib/register-rex-hosts-settings";
 import { getWorkspaceHostBinding } from "@lapis-notes/api/workspace-host";
 import { rexHostsScenario, type RexHostsScenario } from "./rex-hosts-scenarios";
-import { MUX_STORY_SESSION } from "./mux-story-scenarios";
+import { MUX_STORY_SESSION, type MuxStoryScenario } from "./mux-story-scenarios";
 import { createStoryTerminalClient } from "./story-terminal-client";
 
 export type TerminalWorkspaceDemoMode =
   | "rex"
   | "terminal"
   | "settings"
-  | "parity"
   | "standalone-rex"
   | "explicit";
 
@@ -32,6 +31,7 @@ export type TerminalWorkspaceDemoMode =
 export async function bootTerminalWorkspaceDemo(
   mode: TerminalWorkspaceDemoMode,
   scenario: RexHostsScenario = "connected",
+  muxScenario?: MuxStoryScenario,
 ): Promise<{
   app: App;
   control: FakeMuxControl;
@@ -41,7 +41,8 @@ export async function bootTerminalWorkspaceDemo(
   const rex = rexHostsScenario(scenario);
   const story = createStoryTerminalClient({
     ...rex.options,
-    ...(mode === "explicit" ? { launch: "explicit" as const } : {}),
+    scenario: muxScenario,
+    ...((mode === "explicit") ? { launch: "explicit" as const } : {}),
   });
   if (!rex.available) story.control.setAvailable(false, "Rex is not enabled");
   const app = new App({
@@ -49,7 +50,7 @@ export async function bootTerminalWorkspaceDemo(
     markdownRenderer: async (text, element) => { element.textContent = text; },
     configPath: ".lapis/app.json",
     adapter: new MemoryVaultAdapter(
-      { ...(mode === "parity" ? { ".lapis/hotkeys.json": "{}" } : {}), "Welcome.md": "# Welcome\n\nA Lapis vault with Rex attached.\n" },
+      { ".lapis/hotkeys.json": "{}", "Welcome.md": "# Welcome\n\nA Lapis vault with Rex attached.\n" },
       { name: "Terminal Workspace", vaultId: "terminal-workspace", clock: 1_700_000_000_000 },
     ),
     appDatabase: new MemoryAppDatabase("terminal-workspace"),
@@ -78,7 +79,7 @@ export async function bootTerminalWorkspaceDemo(
   ]);
 
   await app.vault.load();
-  if (mode === "parity") await app.commands.loadHotkeys();
+  await app.commands.loadHotkeys();
   await app.configuration.load();
   await app.plugins.loadPlugins({
     communityPlugins: "disabled",
@@ -115,7 +116,7 @@ export async function bootTerminalWorkspaceDemo(
     app.workspace.setBottomPanelOpen(false);
   } else if (mode === "terminal") {
     await plugin.createTerminal();
-  } else if (mode === "explicit" || mode === "parity") {
+  } else if (mode === "explicit") {
     // These stories drive their own views.
   } else {
     getWorkspaceHostBinding(app.workspace).controller.settings.open({

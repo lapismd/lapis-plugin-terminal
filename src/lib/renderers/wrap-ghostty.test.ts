@@ -136,6 +136,23 @@ describe("ghostty cursor and grid ownership", () => {
     expect(terminal.options).toMatchObject({ cursorBlink: false, cursorStyle: "bar" });
   });
 
+  it("applies cursor shape and blink across focus changes without reopening the terminal", async () => {
+    const terminal = {...createTerminal([]), options:{}} as GhosttyTerminal;
+    const host = focusableHost();
+    const renderer = wrapGhosttyRenderer(terminal,{fit(){},dispose(){}});
+    renderer.setCursor!("underline",false);
+    await renderer.mount(host.element,{focus:false});
+    await host.emit("focusin",host.inner);
+    expect(terminal.options).toMatchObject({cursorStyle:"underline",cursorBlink:false});
+    renderer.setCursor!("bar",true);
+    expect(terminal.options).toMatchObject({cursorStyle:"bar",cursorBlink:true});
+    renderer.setActive!(false);
+    expect(terminal.options).toMatchObject({cursorBlink:false});
+    renderer.setActive!(true);
+    expect(terminal.options).toMatchObject({cursorStyle:"bar",cursorBlink:true});
+    renderer.dispose();
+  });
+
   it("keeps an inactive terminal idle while it holds keyboard focus (LPT-033)", async () => {
     const themes: Array<{ cursor: string; background: string }> = [];
     const terminal = {

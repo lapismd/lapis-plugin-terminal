@@ -50,8 +50,7 @@
   let {
     title,
     children,
-    parity = false,
-  }: { title: string; children: Snippet<[Boot]>; parity?: boolean } = $props();
+  }: { title: string; children: Snippet<[Boot]> } = $props();
   let boot = $state.raw<Boot>();
   let catalogView = $state.raw<CatalogView>();
   let failure = $state("");
@@ -63,7 +62,7 @@
   onMount(() => {
     let cancelled = false;
     const start = async () => {
-      const owner = await bootTerminalWorkspaceDemo(parity ? "parity" : "explicit");
+      const owner = await bootTerminalWorkspaceDemo("explicit");
       if (cancelled) {
         await owner.dispose();
         return;

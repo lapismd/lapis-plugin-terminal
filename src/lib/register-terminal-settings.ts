@@ -1,7 +1,6 @@
-import type { Plugin } from "@lapis-notes/api";
-import { getWorkspaceHostBinding } from "@lapis-notes/api/workspace-host";
+import type { Plugin, PluginSettingsDefinition } from "@lapis-notes/api";
+import type { TerminalInterface } from "./interface/terminal-interface";
 import {
-  parseTerminalPluginSettings,
   REX_CLAIM_SETTING_ID,
   REX_FOLLOW_SETTING_ID,
   REX_PLACEMENT_SETTING_ID,
@@ -15,25 +14,20 @@ import {
   type TerminalPluginSettings,
 } from "./terminal-settings";
 
-type SettingsHost = Pick<Plugin, "app" | "id" | "register"> & {
+type SettingsHost = Pick<Plugin, "id" | "registerSettingsSection"> & {
+  terminalUI: TerminalInterface;
   getSettings(): TerminalPluginSettings;
   updateSettings(patch: Partial<TerminalPluginSettings>): Promise<void>;
 };
 
-type SettingsSection = Parameters<
-  NonNullable<ReturnType<typeof getWorkspaceHostBinding>>["controller"]["registerSettingsSection"]
->[0];
+type SettingsSection = PluginSettingsDefinition["section"];
 type SettingsField = NonNullable<SettingsSection["fields"]>[number];
 
 /** One settings field and the plugin setting it holds. */
 type BoundField = { key: keyof TerminalPluginSettings; field: SettingsField };
 
 /** Rex window fields (LPT-030) under the given setting IDs. */
-function rexWindowFields(ids: {
-  placement: string;
-  follow: string;
-  claim: string;
-}): BoundField[] {
+function rexWindowFields(ids: { placement: string; follow: string; claim: string }): BoundField[] {
   return [
     {
       key: "rexPlacement",
@@ -45,8 +39,7 @@ function rexWindowFields(ids: {
           { value: TERMINAL_MUX_PLACEMENTS[1], label: "Main area" },
         ],
         title: "Rex window placement",
-        description:
-          "Where attached Rex windows open. Each Rex window gets its own tab.",
+        description: "Where attached Rex windows open. Each Rex window gets its own tab.",
         default: "main",
       },
     },
@@ -71,65 +64,55 @@ function rexWindowFields(ids: {
           { value: TERMINAL_MUX_CLAIM_MODES[1], label: "Take control on focus" },
         ],
         title: "Rex pane control",
-        description:
-          "How Lapis takes size control of a pane that another Rex client controls.",
+        description: "How Lapis takes size control of a pane that another Rex client controls.",
         default: "focus",
       },
     },
   ];
 }
 
-/**
- * Registers a host settings section whose fields mirror plugin settings.
- * Every update persists the host's settings file, so startup writes only
- * values that differ from what the host already holds (LPT-030).
- */
 function bindSettingsSection(
   plugin: SettingsHost,
   section: Omit<SettingsSection, "fields" | "sourcePluginId">,
   fields: BoundField[],
-): void {
-  let binding: ReturnType<typeof getWorkspaceHostBinding>;
-  try {
-    binding = getWorkspaceHostBinding(plugin.app.workspace);
-  } catch {
-    return;
+) {
+  const appearance = plugin.terminalUI.preferences;
+  const byId = new Map(fields.map((entry) => [entry.field.id, entry.key]));
+  const groups: SettingsField[] = [];
+  for (const [id, title] of [
+    ["shell", "Shell sessions"],
+    ["rex", "Rex windows"],
+  ]) {
+    const options = fields
+      .filter(({ key }) => key.startsWith("rex") === (id === "rex"))
+      .map(({ field }) => field);
+    if (options.length)
+      groups.push({
+        type: "group",
+        id: plugin.id + ".group." + id,
+        title: title!,
+        fields: options,
+      });
   }
-  if (!binding) return;
-
-  const controller = binding.controller;
-  const settings = plugin.getSettings();
-  const ids = new Set(fields.map(({ field }) => field.id));
-
-  plugin.register(
-    controller.registerSettingsSection({
-      ...section,
-      sourcePluginId: plugin.id,
-      fields: fields.map(({ field }) => field),
-    }),
-  );
-  const current = controller.settings.getSnapshot().values;
-  for (const { key, field } of fields) {
-    if (!Object.is(current[field.id], settings[key])) {
-      controller.settings.update(field.id, settings[key]);
-    }
-  }
-
-  const changeRef = controller.settings.on("change", (event) => {
-    if (typeof event.id !== "string" || !ids.has(event.id)) return;
-    const values = controller.settings.getSnapshot().values;
-    const next: Record<string, unknown> = { ...plugin.getSettings() };
-    for (const { key, field } of fields) {
-      const value = values[field.id];
-      next[key] = field.type === "string" ? String(value ?? "") : value;
-    }
-    void plugin.updateSettings(parseTerminalPluginSettings(next));
+  return plugin.registerSettingsSection({
+    section: { ...section, sourcePluginId: plugin.id, fields: [...appearance.groups(), ...groups] },
+    source: {
+      get(id) {
+        const key = byId.get(id);
+        return key ? plugin.getSettings()[key] : appearance.get(id);
+      },
+      async set(id, value) {
+        const key = byId.get(id);
+        if (key) await plugin.updateSettings({ [key]: value });
+        else await appearance.set(id, value);
+      },
+      subscribe: appearance.subscribe,
+    },
   });
-  plugin.register(() => controller.settings.offref(changeRef));
 }
 
-export function registerTerminalSettings(plugin: SettingsHost): void {
-  bindSettingsSection(
+export function registerTerminalSettings(plugin: SettingsHost) {
+  return bindSettingsSection(
     plugin,
     {
       id: "terminal",
@@ -146,8 +129,7 @@ export function registerTerminalSettings(plugin: SettingsHost): void {
           id: TERMINAL_SHELL_SETTING_ID,
           type: "string" as const,
           title: "Shell path",
-          description:
-            "Absolute shell binary. Leave empty to use $SHELL.",
+          description: "Absolute shell binary. Leave empty to use $SHELL.",
           default: "",
           placeholder: "/bin/zsh",
         },
@@ -176,8 +158,8 @@ export function registerTerminalSettings(plugin: SettingsHost): void {
 export const REX_SETTINGS_SECTION_ID = "rex";
 
 /** The standalone Rex plugin's window settings (LPT-042). */
-export function registerRexSettings(plugin: SettingsHost): void {
-  bindSettingsSection(
+export function registerRexSettings(plugin: SettingsHost) {
+  return bindSettingsSection(
     plugin,
     {
       id: REX_SETTINGS_SECTION_ID,

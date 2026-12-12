@@ -9,6 +9,7 @@ import type { TerminalMuxViewState } from "./mux-view-type";
 
 /** A loaded `terminal-mux` leaf as the coordinator sees it. */
 export type MuxWindowLeaf = {
+  readonly active?: boolean;
   readonly muxState: TerminalMuxViewState;
   /** Detach the owning leaf. MUST NOT send provider commands. */
   close(): void;
@@ -43,6 +44,7 @@ export class MuxWorkspace {
   #store: MuxSessionStore | null = null;
   #stopStore: (() => void) | null = null;
   #leaves = new Map<string, Set<MuxWindowLeaf>>();
+  #opening = new Map<string, Promise<void>>();
   #openAll = new Set<string>();
   #pendingDetach = new Set<string>();
 
@@ -130,15 +132,22 @@ export class MuxWorkspace {
     }
     const provider = this.store()?.provider;
     if (!provider) return;
-    await this.host.openLeaf(
-      this.#state(provider, sessionId, windowId),
-      this.host.settings().rexPlacement,
-    );
+    await this.#openWindow(provider, sessionId, windowId);
     this.host.commitLayout("open-terminal-mux-window");
     const opened = this.leavesOf(sessionId).find(
       (leaf) => leaf.muxState.windowId === windowId,
     );
     await opened?.reveal();
+  }
+
+  #openWindow(provider: string, sessionId: string, windowId: string): Promise<void> {
+    const key = JSON.stringify([provider, sessionId, windowId]);
+    const pending = this.#opening.get(key);
+    if (pending) return pending;
+    const opening = this.host.openLeaf(this.#state(provider, sessionId, windowId), this.host.settings().rexPlacement)
+      .finally(() => this.#opening.delete(key));
+    this.#opening.set(key, opening);
+    return opening;
   }
 
   leavesOf(sessionId: string): MuxWindowLeaf[] {
@@ -236,6 +245,11 @@ export class MuxWorkspace {
       leaves.map((leaf) => leaf.muxState.windowId),
       previous ? previous.windows.map((window) => window.windowId) : null,
     );
+    // A restored layout can contain only the window that just closed. Reveal
+    // its provider-selected successor before unregistering the last leaf.
+    if (view.activeWindowId && leaves.some(leaf => leaf.active && plan.close.includes(leaf.muxState.windowId))) {
+      await this.revealWindow(view.sessionId, view.activeWindowId);
+    }
     let changed = false;
     for (const leaf of leaves) {
       if (plan.close.includes(leaf.muxState.windowId)) {
@@ -243,12 +257,11 @@ export class MuxWorkspace {
         changed = true;
       }
     }
-    const placement = this.host.settings().rexPlacement;
     for (const windowId of plan.open) {
-      await this.host.openLeaf(this.#state(view.provider, view.sessionId, windowId), placement);
+      if (!this.leavesOf(view.sessionId).some(leaf => leaf.muxState.windowId === windowId)) await this.#openWindow(view.provider, view.sessionId, windowId);
       changed = true;
     }
-    if (changed) this.host.commitLayout("sync-terminal-mux-windows");
+    if (changed || (leaves.length && view.label !== previous?.label)) this.host.commitLayout("sync-terminal-mux-windows");
     const follow =
       previous === null ||
       (this.host.settings().rexFollowActiveWindow &&

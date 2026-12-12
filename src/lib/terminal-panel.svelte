@@ -344,8 +344,8 @@
   .terminal-surface {
     position: relative;
     /* Grayscale smoothing keeps canvas glyphs at native stroke weight. */
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+    -webkit-font-smoothing: var(--terminal-smoothing, antialiased);
+    -moz-osx-font-smoothing: var(--terminal-osx-smoothing, grayscale);
     flex: 1;
     /* Outside the measured element, so fitting is unaffected. A small top
        inset keeps the first row off the panel's edge. */

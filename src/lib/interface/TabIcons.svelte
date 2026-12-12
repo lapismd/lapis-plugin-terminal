@@ -1,9 +1,9 @@
 <script lang="ts">
-  import MuxAppIcon from "../../lib/mux/mux-app-icon.svelte";
-  import { resolveMuxApp } from "../../lib/mux/app-registry";
-  import { windowPaneIds } from "../../lib/mux/mux-layout";
-  import type { MuxWindow } from "../../lib/mux/mux-types";
-  import type { MuxSessionStore } from "../../lib/mux/mux-session-store.svelte";
+  import MuxAppIcon from "../mux/mux-app-icon.svelte";
+  import { resolveMuxApp } from "../mux/app-registry";
+  import { windowPaneIds } from "../mux/mux-layout";
+  import type { MuxWindow } from "../mux/mux-types";
+  import type { MuxSessionStore } from "../mux/mux-session-store.svelte";
   let {
     store,
     session,

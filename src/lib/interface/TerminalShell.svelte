@@ -5,18 +5,16 @@
     position,
     inert,
     actionsBar,
-    rexStrip,
+    horizontalStrip,
     tabs,
-    sessionSelector,
     footer,
     children,
   }: {
     position: string;
     inert: boolean;
     actionsBar: Snippet;
-    rexStrip?: Snippet;
+    horizontalStrip: Snippet;
     tabs: Snippet;
-    sessionSelector: Snippet;
     footer: Snippet;
     children: Snippet;
   } = $props();
@@ -50,21 +48,11 @@
 {/snippet}
 {#snippet toolbar()}
   <AppShell.Toolbar label="Terminal toolbar" {inert}>
-    {#if rexStrip}{@render rexStrip()}{:else}<div class="review-bar">
-        {@render sessionSelector()}{@render tabs()}{@render actionsBar()}
-      </div>{/if}
+    {@render horizontalStrip()}
   </AppShell.Toolbar>
 {/snippet}
-{#if position === "Top" && rexStrip}
-  {@render rexStrip()}
-{:else if position === "Top"}
-  <AppShell.Topbar
-    aria-label="Terminal toolbar"
-    {inert}
-    leading={sessionSelector}
-    center={tabs}
-    trailing={actionsBar}
-  />
+{#if position === "Top"}
+  {@render horizontalStrip()}
 {:else if vertical}
   {#key side}
     <div class="corner-toggle" data-side={side} data-closed={controller[side].closed} {inert}>
@@ -79,7 +67,7 @@
     </div>
   {/key}
 {/if}
-<AppShell.Root {controller} displayMode="desktop" desktopMinMainWidth={100} class="review-shell">
+<AppShell.Root {controller} displayMode="desktop" desktopMinMainWidth={100} class="terminal-shell">
   {#if position === "Left"}{@render sidebar()}{/if}
   <AppShell.Main>
     <AppShell.Body element="div" layout="regions" class="shell-panes"

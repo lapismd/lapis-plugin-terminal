@@ -1,4 +1,6 @@
 <script lang="ts">
+  import TerminalTab from "../interface/TerminalTab.svelte";
+  import TerminalTabBar from "../interface/TerminalTabBar.svelte";
   import * as CommandView from "@lapismd/design-core/shadcn/command-view";
   import * as Popover from "@lapismd/design-core/shadcn/popover";
   import { WorkspaceIcon } from "@lapismd/design-core/workspace/icon";
@@ -196,17 +198,6 @@
     void context.store.command(sessionId, (client) => client.newWindow({ sessionId }));
   }
 
-  /** Mark a label that overflows, so only long labels fade at the end. */
-  function trackOverflow(label: HTMLElement) {
-    const check = () => {
-      label.dataset.overflow = String(label.scrollWidth > label.clientWidth + 1);
-    };
-    const observer = new ResizeObserver(check);
-    observer.observe(label);
-    check();
-    return () => observer.disconnect();
-  }
-
   function describe(session: MuxSessionSummary) {
     const label = session.label && session.label !== session.sessionId ? session.label : "Untitled session";
     const windows = `${session.windowCount} window${session.windowCount === 1 ? "" : "s"}`;
@@ -216,7 +207,8 @@
   }
 </script>
 
-<header class="mux-window-header" data-testid="mux-window-header">
+<TerminalTabBar label={sessionLabel + " windows"} {fill} editing={!!renamingWindow}>
+{#snippet leading()}
   {#if naming}
     <label class="mux-window-session mux-window-session--naming">
       <WorkspaceIcon name="gallery-vertical-end" />
@@ -329,87 +321,28 @@
     </Popover.Root>
   {/if}
 
-  <!-- While a tab is renamed its field replaces the tab; a tablist may only
-       own tabs, so the strip is a plain group until the rename ends. -->
-  <div
-    class="mux-window-tabs" class:fill
-    role={renamingWindow ? "group" : "tablist"}
-    aria-label={`${sessionLabel} windows`}
-  >
+{/snippet}
+{#snippet tabs()}
     {#each view.windows as window (window.windowId)}
       {@const stacked = windowPaneIds(window).length > 1}
       {@const app = windowApp(window)}
       {@const summary = windowSummary(window)}
-      <div
-        class={["mux-window-tab-item", { "mux-window-tab-item--active": window.windowId === windowId }]}
-      >
-        {#if renamingWindow === window.windowId}
-          <label class="mux-window-tab mux-window-tab--renaming">
-            <span class={["mux-window-tab-glyph", { "mux-window-tab-glyph--stacked": stacked }]} aria-hidden="true">
-              <MuxAppIcon icon={app.icon} />
-            </span>
-            <input
-              bind:this={windowInput}
-              bind:value={windowName}
-              class="mux-window-tab-input"
-              data-testid="mux-window-name"
-              aria-label="Window name"
-              maxlength={128}
-              onkeydown={onWindowNameKey}
-              onblur={() => finishWindowRename(true)}
-            />
-          </label>
-        {:else}
-        <button
-          type="button"
-          role="tab"
-          class="mux-window-tab"
-          aria-selected={window.windowId === windowId}
-          data-testid="mux-window-tab"
-          data-window-id={window.windowId}
-          data-stacked={stacked}
-          aria-keyshortcuts={canRenameWindow ? "Delete F2" : "Delete"}
-          title={canRenameWindow ? "Double-click to rename" : undefined}
-          onclick={() => selectWindow(window.windowId)}
-          ondblclick={() => void startWindowRename(window.windowId, window.label)}
-          onkeydown={(event) => {
-            if (event.key === "Delete" || event.key === "Backspace") {
-              event.preventDefault();
-              void closeWindow(window.windowId, window.label);
-            } else if (event.key === "F2") {
-              event.preventDefault();
-              void startWindowRename(window.windowId, window.label);
-            }
-          }}
-        >
-          {#if tabIcon}{@render tabIcon(window)}{:else}
-          <span
-            class={["mux-window-tab-glyph", { "mux-window-tab-glyph--stacked": stacked }]}
-            aria-hidden="true"
-            data-app-id={app.appId}
-          >
-            <MuxAppIcon icon={app.icon} />
-          </span>
-          {/if}
-          <span class="mux-window-tab-label" {@attach trackOverflow}>{window.label}</span>
-          {#if indicators}<MuxActivityIndicator activity={summary.activity} appName={app.name} {stale} />{/if}
-        </button>
-        <!-- A tablist may only own tabs, so the pointer-only close control is
-             hidden from assistive tech; the tab itself closes with Delete. -->
-        <span
-          class="mux-window-tab-close"
-          aria-hidden="true"
-          title={`Close ${window.label}`}
-          data-testid="mux-window-tab-close"
-          onclick={() => void closeWindow(window.windowId, window.label)}
-        >
-          <WorkspaceIcon name="x" />
-        </span>
-        {/if}
-      </div>
+      {#snippet icon()}
+        {#if tabIcon}{@render tabIcon(window)}{:else}<span class="mux-window-tab-glyph" class:mux-window-tab-glyph--stacked={stacked} aria-hidden="true" data-app-id={app.appId}><MuxAppIcon icon={app.icon}/></span>{/if}
+      {/snippet}
+      {#snippet editor()}
+        <input bind:this={windowInput} bind:value={windowName} class="mux-window-tab-input" data-testid="mux-window-name"
+          aria-label="Window name" maxlength={128} onkeydown={onWindowNameKey} onblur={() => finishWindowRename(true)} />
+      {/snippet}
+      <TerminalTab id={window.windowId} label={window.label} selected={window.windowId === windowId} {stacked} {icon}
+        editor={renamingWindow === window.windowId ? editor : undefined} select={() => selectWindow(window.windowId)}
+        close={() => void closeWindow(window.windowId,window.label)}
+        rename={canRenameWindow ? () => void startWindowRename(window.windowId,window.label) : undefined}>
+        {#snippet indicator()}{#if indicators}<MuxActivityIndicator activity={summary.activity} appName={app.name} {stale} />{/if}{/snippet}
+      </TerminalTab>
     {/each}
-  </div>
-
+{/snippet}
+{#snippet trailing()}
   {#if actions}{@render actions()}{:else}
   <button
     type="button"
@@ -422,303 +355,10 @@
     <WorkspaceIcon name="plus" />
   </button>
   {/if}
-</header>
+{/snippet}
+</TerminalTabBar>
 
 <style>
-  .mux-window-header {
-    display: flex;
-    flex: 0 0 auto;
-    align-items: center;
-    gap: 0.5rem;
-    min-width: 0;
-    padding: 0.375rem var(--mux-window-gap, 7px) var(--mux-header-padding-end, 0.5rem);
-    background: var(--ui-workspace-muted, var(--muted, transparent));
-    font-size: 0.8125rem;
-    user-select: none;
-    --ui-workspace-icon-size: 0.9375rem;
-  }
-
-  .mux-window-session {
-    display: inline-flex;
-    /* Tabs shrink first; the session name keeps its room. */
-    flex: 0 0 auto;
-    align-items: center;
-    gap: 0.375rem;
-    min-width: 0;
-    max-width: 16rem;
-    height: 1.75rem;
-    padding: 0 0.5rem;
-    border: 0;
-    border-radius: 0.5rem;
-    background: transparent;
-    color: var(--ui-workspace-view-foreground);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .mux-window-session:hover,
-  .mux-window-session[data-state="open"] {
-    background: color-mix(in srgb, var(--ui-workspace-view-foreground, currentColor) 7%, transparent);
-  }
-
-  .mux-window-session--naming {
-    cursor: text;
-    background: var(--ui-workspace-view-background);
-    box-shadow: inset 0 0 0 1px var(--ui-workspace-border, var(--border, currentColor));
-  }
-
-  :global(.mux-window-session-picker) {
-    width: 18rem;
-    padding: 0;
-  }
-
-  .mux-window-session-label,
-  .mux-window-tab-label {
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  .mux-window-session-input {
-    min-width: 0;
-    width: 12rem;
-    padding: 0;
-    border: 0;
-    outline: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-weight: 500;
-  }
-
-  /* Rex-style tab track: a grey rounded strip holding equal-width tabs that
-     shrink together as windows are added. */
-  .mux-window-tabs {
-    display: flex;
-    flex: 0 1 auto;
-    align-items: center;
-    gap: 0.625rem;
-    min-width: 0;
-    /* Breathing room before the new-window action. */
-    margin-right: 0.5rem;
-    padding: 0.1875rem;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--ui-workspace-view-foreground, currentColor) 6%, transparent);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  /* Rex-style window pill: terminal tile, fading label, close on hover. */
-  .mux-window-tab-item {
-    position: relative;
-    display: inline-flex;
-    /* A fixed preferred width sizes the track; tabs shrink evenly from it. */
-    flex: 0 1 auto;
-    align-items: center;
-    width: 15rem;
-    min-width: 4.5rem;
-    height: 1.875rem;
-    border-radius: 999px;
-    color: var(--ui-workspace-muted-foreground, currentColor);
-  }
-
-  /* Hairline dividers between inactive tabs, hidden beside the active pill. */
-  .mux-window-tab-item + .mux-window-tab-item::before {
-    content: "";
-    position: absolute;
-    top: 0.4375rem;
-    bottom: 0.4375rem;
-    /* Centred in the gap between tabs. */
-    left: calc(-0.3125rem - 0.5px);
-    width: 1px;
-    background: color-mix(in srgb, var(--ui-workspace-view-foreground, currentColor) 18%, transparent);
-  }
-
-  .mux-window-tab-item--active::before,
-  .mux-window-tab-item--active + .mux-window-tab-item::before {
-    display: none;
-  }
-
-  .mux-window-tab-item:not(.mux-window-tab-item--active):hover {
-    background: color-mix(in srgb, var(--ui-workspace-view-foreground, currentColor) 5%, transparent);
-  }
-
-  .mux-window-tab-item--active,
-  .mux-window-tab-item--active:hover {
-    background: var(--ui-workspace-view-background);
-    color: var(--ui-workspace-view-foreground);
-    box-shadow:
-      0 0 0 1px var(--mux-window-border, var(--ui-workspace-border, transparent)),
-      0 1px 2px rgb(0 0 0 / 0.06);
-  }
-
-  .mux-window-tabs.fill, .mux-window-tabs.fill .mux-window-tab-item { flex:1; }
-
-  .mux-window-tab {
-    display: inline-flex;
-    flex: 1 1 auto;
-    align-items: center;
-    gap: 0.5rem;
-    min-width: 0;
-    height: 100%;
-    padding: 0 0.4375rem;
-    border: 0;
-    border-radius: inherit;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-    /* Stacked cards sit behind the tile but above the pill. */
-    isolation: isolate;
-  }
-
-  .mux-window-tab-label {
-    text-overflow: clip;
-  }
-
-  .mux-window-tab--renaming {
-    cursor: text;
-    padding-right: 0.5rem;
-  }
-
-  .mux-window-tab-input {
-    min-width: 0;
-    width: 8rem;
-    padding: 0;
-    border: 0;
-    outline: none;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-  }
-
-  /* The end of a long label fades instead of clipping hard. */
-  .mux-window-tab-label[data-overflow="true"] {
-    mask-image: linear-gradient(to right, #000 calc(100% - 1.25rem), transparent);
-  }
-
-
-  .mux-window-tab-glyph {
-    position: relative;
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 1.375rem;
-    height: 1.125rem;
-    box-sizing: border-box;
-    border-radius: 0.3125rem;
-    background: #1f2328;
-    /* A terminal prompt reads green, as in the Rex app. */
-    color: #3fb950;
-    --ui-workspace-icon-size: 0.75rem;
-  }
-
-  /* Several panes: two shorter cards peek out to the right of the tile,
-     each edged in white like the Rex app. */
-  .mux-window-tab-glyph--stacked {
-    margin-right: 0.375rem;
-    box-shadow: 0 0 0 1px #fff;
-  }
-
-  .mux-window-tab-glyph--stacked::before,
-  .mux-window-tab-glyph--stacked::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: #1f2328;
-    box-shadow: 0 0 0 1px #fff;
-  }
-
-  .mux-window-tab-glyph--stacked::before {
-    z-index: -1;
-    transform: translateX(0.1875rem) scaleY(0.84);
-  }
-
-  .mux-window-tab-glyph--stacked::after {
-    z-index: -2;
-    transform: translateX(0.375rem) scaleY(0.68);
-  }
-
-  .mux-window-tab-glyph :global(svg) {
-    position: relative;
-    z-index: 1;
-  }
-
-  .mux-window-tab-close {
-    position: absolute;
-    inset-inline-end: 0.25rem;
-    z-index: 1;
-    pointer-events: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.375rem;
-    height: 1.375rem;
-    padding: 0;
-    border: 0;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--ui-workspace-view-foreground, currentColor) 8%, var(--ui-workspace-view-background, #fff));
-    color: var(--ui-workspace-view-foreground);
-    cursor: pointer;
-    opacity: 0;
-    transition: opacity 120ms ease;
-    --ui-workspace-icon-size: 0.8125rem;
-  }
-
-  .mux-window-tab-item:has(.mux-window-tab-close):is(:hover, :focus-within)::after {
-    content: "";
-    position: absolute;
-    inset-block: 0;
-    inset-inline-end: 0;
-    width: 2.25rem;
-    border-radius: inherit;
-    pointer-events: none;
-    backdrop-filter: blur(3px);
-    mask-image: linear-gradient(to right, transparent, black 55%);
-  }
-
-  .mux-window-tab-item:is(:hover, :focus-within) .mux-window-tab-close {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  .mux-window-header-action {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 1.75rem;
-    height: 1.75rem;
-    padding: 0;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    color: var(--ui-workspace-muted-foreground, currentColor);
-    cursor: pointer;
-  }
-
-  .mux-window-header-action:hover {
-    background: color-mix(in srgb, var(--ui-workspace-view-foreground, currentColor) 7%, transparent);
-    color: var(--ui-workspace-view-foreground);
-  }
-
-  .mux-window-session:focus-visible,
-  .mux-window-tab:focus-visible,
-  .mux-window-header-action:focus-visible {
-    outline: 2px solid var(--ui-workspace-focus-ring, var(--ring, currentColor));
-    outline-offset: -2px;
-  }
-
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
+  :global(.mux-window-session-picker) { width:18rem; padding:0; }
+  .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 </style>

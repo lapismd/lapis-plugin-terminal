@@ -3,6 +3,7 @@
     id: string;
     label: string;
     detail?: string;
+    searchOnly?: boolean;
     hint?: string;
     next?: boolean;
     action: () => void;
@@ -83,7 +84,7 @@
   <CommandView.List aria-label="Results">
     <CommandView.Empty>No matching results</CommandView.Empty>
     {#if group || query}<div class="command-group-label">{group || "Commands"}</div>{/if}
-    {#each choices as item (item.id)}
+    {#each choices.filter((item) => !item.searchOnly || query.trim()) as item (item.id)}
       <CommandView.Item
         class="rex-command-row"
         value={item.id}

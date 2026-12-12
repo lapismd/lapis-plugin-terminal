@@ -2,43 +2,39 @@ import type { Meta, StoryObj } from "@storybook/svelte-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import type { FakeMuxControl } from "../lib/mux/fake-mux-client";
 import type { MuxSplitNode } from "../lib/mux/mux-types";
-import MuxStoryHarness from "./MuxStoryHarness.svelte";
+import TerminalWorkspaceDemo from "./TerminalWorkspaceDemo.svelte";
 import { MUX_STORY_SESSION } from "./mux-story-scenarios";
 
 // LPT-007: Rex window catalog driven by the in-memory fake mux client.
 const meta = {
   title: "Plugins/Terminal/Rex",
-  component: MuxStoryHarness,
+  component: TerminalWorkspaceDemo,
   tags: ["visual-pending"],
   parameters: { layout: "fullscreen" },
-} satisfies Meta<typeof MuxStoryHarness>;
+} satisfies Meta<typeof TerminalWorkspaceDemo>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 function control(canvasElement: HTMLElement): FakeMuxControl {
   const root = canvasElement.querySelector<HTMLElement & { __muxControl?: FakeMuxControl }>(
-    '[data-testid="mux-story"]',
+    '[data-testid="terminal-workspace-demo"]',
   );
   if (!root?.__muxControl) throw new Error("The Rex story has no fake mux control");
   return root.__muxControl;
 }
 
+function activeSurface(canvasElement: HTMLElement) {
+  return within(canvasElement).getByRole("region", {name:"Terminal workspace"});
+}
 async function panes(canvasElement: HTMLElement, count: number, renderers = 0) {
-  const canvas = within(canvasElement);
-  await waitFor(
-    () => {
-      expect(canvas.getAllByTestId("mux-pane")).toHaveLength(count);
-      // Wait for Ghostty to mount so a late mount cannot take focus mid-test.
-      expect(canvasElement.querySelectorAll('[data-testid="mux-pane-surface"] canvas')).toHaveLength(
-        renderers,
-      );
-    },
-    { timeout: 10_000 },
-  );
-  // Let the focused pane's deferred Ghostty focus settle first.
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  return within(canvas.getByTestId("mux-story"));
+  await waitFor(() => {
+    const surface = activeSurface(canvasElement);
+    expect(within(surface).getAllByTestId("mux-pane")).toHaveLength(count);
+    expect(surface.querySelectorAll('[data-testid="mux-pane-surface"] canvas')).toHaveLength(renderers);
+  }, {timeout: 10000});
+  await new Promise(resolve => setTimeout(resolve, 50));
+  return within(activeSurface(canvasElement));
 }
 
 function rootSplit(canvasElement: HTMLElement): MuxSplitNode {
@@ -47,7 +43,7 @@ function rootSplit(canvasElement: HTMLElement): MuxSplitNode {
 }
 
 export const TwoWaySplit: Story = {
-  args: { scenario: "two-way" },
+  args: { muxScenario: "two-way" },
   play: async ({ canvasElement }) => {
     const canvas = await panes(canvasElement, 2, 2);
     expect(canvas.getAllByTestId("mux-split")).toHaveLength(1);
@@ -67,7 +63,7 @@ export const TwoWaySplit: Story = {
 };
 
 export const NestedSplit: Story = {
-  args: { scenario: "nested" },
+  args: { muxScenario: "nested" },
   play: async ({ canvasElement }) => {
     const canvas = await panes(canvasElement, 3, 3);
     const dividers = canvas.getAllByRole("separator", { name: "Resize split" });
@@ -100,7 +96,7 @@ export const NestedSplit: Story = {
 };
 
 export const Zoomed: Story = {
-  args: { scenario: "zoomed" },
+  args: { muxScenario: "zoomed" },
   play: async ({ canvasElement }) => {
     const canvas = await panes(canvasElement, 1, 1);
     expect(canvas.getByTestId("mux-window-zoom")).toBeTruthy();
@@ -110,7 +106,7 @@ export const Zoomed: Story = {
 };
 
 export const FloatingLayer: Story = {
-  args: { scenario: "floating" },
+  args: { muxScenario: "floating" },
   play: async ({ canvasElement }) => {
     const canvas = await panes(canvasElement, 3, 3);
     const layer = canvas.getByTestId("mux-floating-layer");
@@ -154,7 +150,7 @@ export const FloatingLayer: Story = {
 };
 
 export const PaneControls: Story = {
-  args: { scenario: "two-way" },
+  args: { muxScenario: "two-way" },
   play: async ({ canvasElement }) => {
     const canvas = await panes(canvasElement, 2, 2);
     const editor = canvas.getByRole("group", { name: "editor" });
@@ -202,7 +198,7 @@ export const PaneControls: Story = {
 
 // LPT-031: the only tiled pane cannot float, so the tiled layer never empties.
 export const SinglePaneCannotFloat: Story = {
-  args: { scenario: "single" },
+  args: { muxScenario: "single" },
   play: async ({ canvasElement }) => {
     const canvas = await panes(canvasElement, 1, 1);
     const only = canvas.getByRole("group", { name: "zsh" });
@@ -243,7 +239,7 @@ export const SinglePaneCannotFloat: Story = {
 };
 
 export const PaneMove: Story = {
-  args: { scenario: "two-way" },
+  args: { muxScenario: "two-way" },
   play: async ({ canvasElement }) => {
     const canvas = await panes(canvasElement, 2, 2);
     const editor = canvas.getByRole("group", { name: "editor" });
@@ -279,7 +275,7 @@ export const PaneMove: Story = {
 };
 
 export const MinimizedLayer: Story = {
-  args: { scenario: "minimized" },
+  args: { muxScenario: "minimized" },
   play: async ({ canvasElement }) => {
     const canvas = await panes(canvasElement, 1, 1);
     const chips = within(canvas.getByRole("list", { name: "Minimized layers" }));
@@ -298,7 +294,7 @@ export const MinimizedLayer: Story = {
 };
 
 export const OwnedByAnotherClient: Story = {
-  args: { scenario: "foreign" },
+  args: { muxScenario: "foreign" },
   play: async ({ canvasElement }) => {
     const canvas = await panes(canvasElement, 1, 1);
     const pane = canvas.getByTestId("mux-pane");
@@ -332,7 +328,7 @@ export const OwnedByAnotherClient: Story = {
 };
 
 export const TakesControlOnFocus: Story = {
-  args: { scenario: "foreign", claimMode: "focus" },
+  args: { muxScenario: "foreign", claimMode: "focus" },
   play: async ({ canvasElement }) => {
     const canvas = await panes(canvasElement, 1, 1);
     const pane = canvas.getByTestId("mux-pane");
@@ -353,27 +349,62 @@ export const TakesControlOnFocus: Story = {
 };
 
 export const WindowHeader: Story = {
-  args: { scenario: "two-way" },
+  args: { muxScenario: "two-way" },
   play: async ({ canvasElement }) => {
-    const canvas = await panes(canvasElement, 2, 2);
-    const root = canvasElement.querySelector<HTMLElement & { __muxReveals?: string[] }>(
-      '[data-testid="mux-story"]',
-    )!;
-    expect(canvas.getByTestId("mux-session-label")).toHaveTextContent("work");
-    expect(canvas.getAllByRole("tab")).toHaveLength(1);
-    expect(canvas.getByRole("tab")).toHaveAttribute("aria-selected", "true");
-    await userEvent.click(canvas.getByRole("button", { name: "New window" }));
-    await waitFor(() => expect(canvas.getAllByRole("tab")).toHaveLength(2));
-    const added = canvas.getAllByRole("tab")[1]!;
-    expect(added).toHaveAttribute("aria-selected", "false");
-    await userEvent.click(added);
-    expect(root.__muxReveals).toEqual([added.dataset.windowId]);
-    // LPT-032: a new session is named in the header before it is created.
-    await userEvent.click(canvas.getByTestId("mux-session-menu"));
+    await panes(canvasElement, 2, 2);
+    expect(within(activeSurface(canvasElement)).getByTestId("mux-session-label")).toHaveTextContent("work");
+    expect(within(activeSurface(canvasElement)).getAllByRole("tab")).toHaveLength(1);
+    expect(within(activeSurface(canvasElement)).getByRole("tab")).toHaveAttribute("aria-selected", "true");
+    await userEvent.click(within(within(activeSurface(canvasElement)).getByTestId("mux-window-header")).getByRole("button", { name: "New Tab" }));
+    await waitFor(() => expect(within(activeSurface(canvasElement)).getAllByRole("tab")).toHaveLength(2));
+    await waitFor(() => expect(within(activeSurface(canvasElement)).getAllByRole("tab")[1]).toHaveAttribute("aria-selected","true"));
+    await userEvent.click(within(activeSurface(canvasElement)).getAllByRole("tab")[0]!);
+    await waitFor(() => expect(within(activeSurface(canvasElement)).getAllByRole("tab")[0]).toHaveAttribute("aria-selected","true"));
     const body = within(canvasElement.ownerDocument.body);
+    // LPT-032: hovering a tab reveals its close button.
+    const closeControls = within(activeSurface(canvasElement)).getAllByTestId("mux-window-tab-close");
+    expect(closeControls).toHaveLength(2);
+    const tab = within(activeSurface(canvasElement)).getAllByTestId("mux-window-tab")[0]!;
+    const closeControl = closeControls[0]!;
+    const restingBounds = tab.getBoundingClientRect();
+    expect(getComputedStyle(tab).paddingInlineEnd).toBe(getComputedStyle(tab).paddingInlineStart);
+    expect(getComputedStyle(closeControl).position).toBe("absolute");
+    tab.focus();
+    await waitFor(() => expect(getComputedStyle(closeControl).opacity).toBe("1"));
+    expect(tab.getBoundingClientRect().width).toBe(restingBounds.width);
+    // LPT-032: the session menu renames the session in place.
+    await userEvent.click(within(activeSurface(canvasElement)).getByTestId("mux-session-menu"));
+    await userEvent.click(await body.findByTestId("mux-session-rename"));
+    const sessionName = await within(activeSurface(canvasElement)).findByRole("textbox", { name: "Session name" });
+    await waitFor(() => expect(sessionName).toHaveFocus());
+    await userEvent.clear(sessionName);
+    await userEvent.type(sessionName, "  Ops  {Enter}");
+    await waitFor(() => expect(within(activeSurface(canvasElement)).getByTestId("mux-session-label")).toHaveTextContent("Ops"));
+    expect(
+      control(canvasElement).calls.find((call) => call.method === "renameSession")?.request,
+    ).toMatchObject({ label: "Ops" });
+    // LPT-032: double-clicking a tab renames its window; F2 does too.
+    await userEvent.dblClick(within(activeSurface(canvasElement)).getAllByRole("tab")[0]!);
+    const windowName = await within(activeSurface(canvasElement)).findByRole("textbox", { name: "Window name" });
+    await waitFor(() => expect(windowName).toHaveFocus());
+    await userEvent.clear(windowName);
+    await userEvent.type(windowName, "build{Enter}");
+    await waitFor(() => expect(within(activeSurface(canvasElement)).getAllByRole("tab")[0]).toHaveTextContent("build"));
+    within(activeSurface(canvasElement)).getAllByRole("tab")[1]!.focus();
+    await userEvent.keyboard("{F2}");
+    const second = await within(activeSurface(canvasElement)).findByRole("textbox", { name: "Window name" });
+    await userEvent.clear(second);
+    await userEvent.type(second, "logs{Escape}");
+    await waitFor(() => expect(within(activeSurface(canvasElement)).queryByRole("textbox", { name: "Window name" })).toBeNull());
+    expect(within(activeSurface(canvasElement)).getAllByRole("tab")[1]).not.toHaveTextContent("logs");
+    expect(
+      control(canvasElement).calls.filter((call) => call.method === "renameWindow"),
+    ).toHaveLength(1);
+    // LPT-032: a new session is named in the header before it is created.
+    await userEvent.click(within(activeSurface(canvasElement)).getByTestId("mux-session-menu"));
     await waitFor(() => expect(body.getAllByTestId("mux-session-option")).toHaveLength(1));
     await userEvent.click(body.getByTestId("mux-session-new"));
-    const name = await canvas.findByRole("textbox", { name: "New session name" });
+    const name = await within(activeSurface(canvasElement)).findByRole("textbox", { name: "New session name" });
     await waitFor(() => expect(name).toHaveFocus());
     await userEvent.type(name, "Onboarding{Enter}");
     await waitFor(() =>
@@ -383,7 +414,7 @@ export const WindowHeader: Story = {
     );
     // LPT-032: the picker is a searchable command view that can create the
     // session it does not find.
-    await userEvent.click(canvas.getByTestId("mux-session-menu"));
+    await userEvent.click(within(activeSurface(canvasElement)).getByTestId("mux-session-menu"));
     const search = await body.findByTestId("mux-session-search");
     await userEvent.type(search, "Release");
     await waitFor(() => expect(body.queryAllByTestId("mux-session-option")).toHaveLength(0));
@@ -393,45 +424,7 @@ export const WindowHeader: Story = {
         control(canvasElement).calls.filter((call) => call.method === "createSession").at(-1)?.request,
       ).toEqual({ label: "Release" }),
     );
-    // LPT-032: hovering a tab reveals its close button.
-    const closeControls = canvas.getAllByTestId("mux-window-tab-close");
-    expect(closeControls).toHaveLength(2);
-    const tab = canvas.getAllByTestId("mux-window-tab")[0]!;
-    const closeControl = closeControls[0]!;
-    const restingBounds = tab.getBoundingClientRect();
-    expect(getComputedStyle(tab).paddingInlineEnd).toBe(getComputedStyle(tab).paddingInlineStart);
-    expect(getComputedStyle(closeControl).position).toBe("absolute");
-    tab.focus();
-    await waitFor(() => expect(getComputedStyle(closeControl).opacity).toBe("1"));
-    expect(tab.getBoundingClientRect().width).toBe(restingBounds.width);
-    // LPT-032: the session menu renames the session in place.
-    await userEvent.click(canvas.getByTestId("mux-session-menu"));
-    await userEvent.click(await body.findByTestId("mux-session-rename"));
-    const sessionName = await canvas.findByRole("textbox", { name: "Session name" });
-    await waitFor(() => expect(sessionName).toHaveFocus());
-    await userEvent.clear(sessionName);
-    await userEvent.type(sessionName, "  Ops  {Enter}");
-    await waitFor(() => expect(canvas.getByTestId("mux-session-label")).toHaveTextContent("Ops"));
-    expect(
-      control(canvasElement).calls.find((call) => call.method === "renameSession")?.request,
-    ).toMatchObject({ label: "Ops" });
-    // LPT-032: double-clicking a tab renames its window; F2 does too.
-    await userEvent.dblClick(canvas.getAllByRole("tab")[0]!);
-    const windowName = await canvas.findByRole("textbox", { name: "Window name" });
-    await waitFor(() => expect(windowName).toHaveFocus());
-    await userEvent.clear(windowName);
-    await userEvent.type(windowName, "build{Enter}");
-    await waitFor(() => expect(canvas.getAllByRole("tab")[0]).toHaveTextContent("build"));
-    canvas.getAllByRole("tab")[1]!.focus();
-    await userEvent.keyboard("{F2}");
-    const second = await canvas.findByRole("textbox", { name: "Window name" });
-    await userEvent.clear(second);
-    await userEvent.type(second, "logs{Escape}");
-    await waitFor(() => expect(canvas.queryByRole("textbox", { name: "Window name" })).toBeNull());
-    expect(canvas.getAllByRole("tab")[1]).not.toHaveTextContent("logs");
-    expect(
-      control(canvasElement).calls.filter((call) => call.method === "renameWindow"),
-    ).toHaveLength(1);
+
   },
 };
 
@@ -441,24 +434,24 @@ export const WindowHeader: Story = {
  * sizes, and panes that behave like zsh (try `ls`, `printf hi`, `clear`).
  */
 export const Playground: Story = {
-  args: { scenario: "playground" },
+  args: { muxScenario: "playground" },
   play: async ({ canvasElement }) => {
-    const canvas = await panes(canvasElement, 3, 3);
-    expect(canvas.getByTestId("mux-session-label")).toHaveTextContent("Onboarding");
-    const tabs = canvas.getAllByRole("tab");
+    await panes(canvasElement, 3, 3);
+    expect(within(activeSurface(canvasElement)).getByTestId("mux-session-label")).toHaveTextContent("Onboarding");
+    const tabs = within(activeSurface(canvasElement)).getAllByRole("tab");
     expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(["zsh ~", "logs", "scratch"]);
-    expect(canvas.getAllByTestId("mux-pane").find((pane) => pane.dataset.focused === "true"))
+    expect(within(activeSurface(canvasElement)).getAllByTestId("mux-pane").find((pane) => pane.dataset.focused === "true"))
       .toHaveAttribute("aria-label", "zsh");
     await userEvent.click(tabs[1]!);
-    await waitFor(() => expect(canvas.getAllByRole("tab")[1]).toHaveAttribute("aria-selected", "true"));
+    await waitFor(() => expect(within(activeSurface(canvasElement)).getAllByRole("tab")[1]).toHaveAttribute("aria-selected", "true"));
     await panes(canvasElement, 1, 1);
-    await userEvent.click(canvas.getAllByRole("tab")[0]!);
+    await userEvent.click(within(activeSurface(canvasElement)).getAllByRole("tab")[0]!);
     await panes(canvasElement, 3, 3);
   },
 };
 
 export const RemotePane: Story = {
-  args: { scenario: "remote" },
+  args: { muxScenario: "remote" },
   play: async ({ canvasElement }) => {
     // A remote terminal that streams renders; one that cannot shows the
     // remote placeholder (LPT-029).
@@ -478,7 +471,7 @@ export const RemotePane: Story = {
 };
 
 export const Unavailable: Story = {
-  args: { scenario: "unavailable" },
+  args: { muxScenario: "unavailable" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const empty = await canvas.findByTestId("terminal-unavailable");
@@ -494,7 +487,7 @@ export const Unavailable: Story = {
 // LPT-038 to LPT-041: application icons and live program status from
 // provider metadata, without remounting any renderer.
 export const ProgramStatus: Story = {
-  args: { scenario: "two-way" },
+  args: { muxScenario: "two-way" },
   play: async ({ canvasElement }) => {
     const canvas = await panes(canvasElement, 2, 2);
     const fake = control(canvasElement);

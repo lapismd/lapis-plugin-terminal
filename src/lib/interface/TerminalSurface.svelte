@@ -1,0 +1,790 @@
+<script lang="ts" module>
+  export type TerminalPanelName =
+    | "palette"
+    | "page"
+    | "fonts"
+    | "cursor"
+    | "sessions"
+    | "activity"
+    | "binding"
+    | "rename-tab"
+    | "rename-session"
+    | null;
+</script>
+
+<script lang="ts">
+  import { onMount, tick } from "svelte";
+  import type { Hotkey, WorkspaceLeaf } from "@lapis-notes/api";
+  import { getWorkspaceHostBinding } from "@lapis-notes/api/workspace-host";
+  import { createSubscriber } from "svelte/reactivity";
+  import type { ComponentProps } from "svelte";
+  import type { TerminalPlugin } from "../terminal-plugin";
+  import type { TerminalMuxPlugin } from "../terminal-mux-plugin";
+  import type { MuxRenderContext } from "../mux/mux-render-context";
+  import {
+    muxTargets,
+    muxSessionChoices,
+    type MuxSessionChoice,
+    type MuxTarget,
+  } from "../mux/mux-hosts";
+  import { interfaceCommands } from "./terminal-interface";
+  import { Input } from "@lapismd/design-core/shadcn/input";
+  import * as Dialog from "@lapismd/design-core/shadcn/dialog";
+  import * as Popover from "@lapismd/design-core/shadcn/popover";
+  import { REX_HOSTS_SECTION_ID } from "../register-rex-hosts-settings";
+  import TerminalTabBar from "./TerminalTabBar.svelte";
+  import TerminalTab from "./TerminalTab.svelte";
+  import PaneCloseButton from "../mux/pane-close-button.svelte";
+  import TerminalShell from "./TerminalShell.svelte";
+  import { windowPaneIds } from "../mux/mux-layout";
+  import { Button } from "@lapismd/design-core/shadcn/button";
+  import { WorkspaceIcon } from "@lapismd/design-core/workspace/icon";
+  import MuxWindowHeader from "../mux/mux-window-header.svelte";
+  import MuxWindow from "../mux/mux-window.svelte";
+  import TerminalPanel from "../terminal-panel.svelte";
+  import MuxActivity from "../mux/mux-activity.svelte";
+  import { windowActivity } from "../mux/program-activity";
+
+  import Picker, { type Choice } from "./Picker.svelte";
+  import TabIcons from "./TabIcons.svelte";
+  import Activity from "./Activity.svelte";
+  import { cursorStyles, fonts, placements } from "./terminal-preferences.svelte";
+  import "./terminal.css";
+
+  let {
+    plugin,
+    leaf,
+    context = null,
+    session = "",
+    windowId = "",
+    provider = "",
+    plainPanel,
+    hostId,
+  }: {
+    plugin: TerminalPlugin | TerminalMuxPlugin;
+    leaf: WorkspaceLeaf;
+    context?: MuxRenderContext | null;
+    provider?: string;
+    hostId?: string;
+    session?: string;
+    windowId?: string;
+    plainPanel?: ComponentProps<typeof TerminalPanel>;
+  } = $props();
+  let plain = $derived(Boolean(plainPanel));
+  let offline = $derived(plain ? !plugin.sessions.available : !context?.store.client.available);
+  let view = $derived(context?.store.view(session));
+  let prefs = $derived(plugin.terminalUI.preferences);
+  const observeLayout = createSubscriber((update) => {
+    const ref = plugin.app.workspace.on("layout-change", update);
+    return () => plugin.app.workspace.offref(ref);
+  });
+  let shells = $derived.by(() => {
+    observeLayout();
+    return plain ? plugin.app.workspace.getLeavesOfType("terminal") : [];
+  });
+  let surface = $state<HTMLElement>();
+  let panel = $state<TerminalPanelName>(null);
+  let listedSessions = $state.raw<MuxSessionChoice[]>([]);
+  let targets = $state.raw<MuxTarget[]>([]);
+  let hostLabel = $derived(targets.find((target) => target.hostId === hostId)?.label ?? hostId);
+  let activityTargets = $derived(
+    targets.some((target) => target.workspace === plugin.muxFor(hostId))
+      ? targets
+      : [
+          {
+            workspace: plugin.muxFor(hostId),
+            hostId: hostId ?? null,
+            label: hostId || "Server Rex",
+          },
+          ...targets,
+        ],
+  );
+  $effect(() => {
+    if (plain || !(panel === "activity" || panel === "palette" || panel === "sessions" || vertical))
+      return;
+    let current = true;
+    const listSessions = panel === "palette" || panel === "sessions";
+    void muxTargets(plugin)
+      .then(async (result) => {
+        if (!current) return;
+        targets = result;
+        if (listSessions) {
+          const sessions = await muxSessionChoices(result);
+          if (current) listedSessions = sessions;
+        }
+      })
+      .catch(report);
+    return () => {
+      current = false;
+    };
+  });
+  let placement = $derived(String(prefs.values.placement));
+  let hostFilter = $state("");
+
+  let vertical = $derived(placement === "Left" || placement === "Right");
+  let filterOpen = $state(false);
+  let sidebarActivity = $derived(vertical && panel === "activity");
+  let modal = $derived(!!panel && !sidebarActivity);
+  let activityButton = $state<HTMLButtonElement>();
+  let menuSide: "top" | "bottom" | "left" | "right" = $derived(
+    placement === "Bottom"
+      ? "top"
+      : placement === "Left"
+        ? "right"
+        : placement === "Right"
+          ? "left"
+          : "bottom",
+  );
+  let renameValue = $state("");
+  let renamePlaceholder = $derived(
+    panel === "rename-tab"
+      ? view?.windows.find((tab) => tab.windowId === windowId)?.label
+      : view?.label,
+  );
+  let renameLabel = $derived(panel === "rename-tab" ? "Rename Tab" : "Rename Session");
+  let initialHeight = $state(0);
+  let commandOpen = $derived(modal && panel !== "activity");
+  $effect(() => {
+    if (!commandOpen || !surface) {
+      initialHeight = 0;
+      return;
+    }
+    const owner = surface;
+    const frame = requestAnimationFrame(() => {
+      if (!initialHeight)
+        initialHeight = owner.querySelector<HTMLElement>(".command-dialog")?.offsetHeight ?? 0;
+    });
+    return () => cancelAnimationFrame(frame);
+  });
+  let bindingId = $state("");
+  let previous: HTMLElement | null = null;
+  const mac = /mac/i.test(navigator.platform);
+  function hint(id: string) {
+    return (
+      plugin.app.commands
+        .getEffectiveHotkeys(plugin.id + ":" + id)
+        .map(
+          (key) =>
+            key.modifiers
+              .map((m) =>
+                m === "Mod"
+                  ? mac
+                    ? "⌘"
+                    : "Ctrl+"
+                  : m === "Shift"
+                    ? mac
+                      ? "⇧"
+                      : "Shift+"
+                    : m + "+",
+              )
+              .join("") + key.key.toUpperCase(),
+        )
+        .join(" / ") ?? ""
+    );
+  }
+  function open(next: TerminalPanelName) {
+    if (commandOpen && !initialHeight) {
+      initialHeight = surface?.querySelector<HTMLElement>(".command-dialog")?.offsetHeight ?? 0;
+    }
+    if (!panel)
+      previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (next === "page") {
+      panel = null;
+      plugin.terminalUI.openSettings();
+      return;
+    }
+    if (next === "rename-tab" || next === "rename-session") renameValue = "";
+    panel = next;
+  }
+  async function close(focusPane = false) {
+    panel = null;
+    await tick();
+    const input = surface?.querySelector<HTMLElement>(
+      plain ? ".plain-shell:not([hidden]) textarea" : "[data-focused=true] textarea",
+    );
+    (focusPane
+      ? input
+      : previous?.isConnected && !previous.closest("[hidden]")
+        ? previous
+        : input
+    )?.focus();
+  }
+  function execute(id: string) {
+    if (enabled(id)) void run(id).catch(report);
+  }
+  function report(error: unknown) {
+    plugin.app.notifications.notify({
+      title: plain ? "Terminal" : "Rex",
+      severity: "error",
+      message: String(error),
+      source: plugin.id,
+    });
+  }
+  async function selectTab(s: string, id: string, pane?: string, target?: MuxTarget) {
+    await close();
+    if (!context || plain) return;
+    const workspace = target?.workspace ?? plugin.muxFor(hostId);
+    if (!workspace.available) return;
+    if (pane) await workspace.mux?.focusPane({ sessionId: s, paneId: pane });
+    await workspace.revealWindow(s, id);
+  }
+  async function rename() {
+    if (!renameValue.trim() || !context) return;
+    if (panel === "rename-tab")
+      await context.store.client.renameWindow?.({
+        sessionId: session,
+        windowId,
+        label: renameValue,
+      });
+    else await context.store.client.renameSession?.({ sessionId: session, label: renameValue });
+    await close(true);
+  }
+  function openHosts() {
+    panel = null;
+    getWorkspaceHostBinding(plugin.app.workspace).controller.settings.open({
+      sectionId: REX_HOSTS_SECTION_ID,
+    });
+  }
+  async function sessionsMenu() {
+    open("sessions");
+    if (plain) listedSessions = await muxSessionChoices(await muxTargets(plugin));
+  }
+  function enabled(id: string) {
+    const cmd = interfaceCommands.find((item) => item.id === id);
+    if (!cmd || (cmd.rex && (plain || offline || !view))) return false;
+    if (id === "new-tab" && !plain && offline) return false;
+    if (id === "rename-tab") return !!context?.store.client.renameWindow;
+    if (id === "rename-session") return !!context?.store.client.renameSession;
+    if (id === "switch-terminal")
+      return (
+        "openTerminal" in plugin &&
+        Boolean(plugin.app.commands.getCommand(plugin.id + ":switch-terminal")) &&
+        (!plain || plugin.mux.available || !!plugin.mux.mux?.hosts)
+      );
+    if (id.startsWith("group-activity-") && plain) return false;
+    if (id === "remote-host") return !!plugin.sessions.mux?.hosts;
+    return true;
+  }
+  async function run(id: string) {
+    switch (id) {
+      case "command-palette":
+        open("palette");
+        break;
+      case "change-session":
+        await sessionsMenu();
+        break;
+      case "rename-session":
+      case "rename-tab":
+        open(id);
+        break;
+      case "remote-host":
+        openHosts();
+        break;
+      case "new-session":
+        await close();
+        await context?.createSession?.();
+        break;
+      case "new-tab":
+        await close();
+        if (plainPanel) await plainPanel.plugin.createTerminal(leaf);
+        else if (context) {
+          const result = await context.store.client.newWindow({ sessionId: session });
+          await context.revealWindow?.(session, result.windowId);
+        }
+        break;
+      case "show-activity":
+        if (panel === "activity") await close();
+        else open("activity");
+        break;
+      case "change-cursor":
+        open("cursor");
+        break;
+      case "change-font":
+        open("fonts");
+        break;
+      case "increase-font":
+      case "decrease-font":
+      case "reset-font":
+        await prefs.set(
+          "size",
+          id === "reset-font"
+            ? prefs.defaultSize
+            : Number(prefs.values.size) + (id === "increase-font" ? 1 : -1),
+        );
+        await close(true);
+        break;
+      case "plugin-settings":
+        open("page");
+        break;
+      case "switch-terminal":
+        if (plain) await sessionsMenu();
+        else if ("openTerminal" in plugin) {
+          await close();
+          await plugin.openTerminal();
+        }
+        break;
+      case "group-activity-session":
+      case "group-activity-status":
+        await prefs.set("activityGroup", id.endsWith("session") ? "Session" : "Priority");
+        open("activity");
+        break;
+      default: {
+        const target = placements.find((p) => id === "tabs-" + p.command);
+        if (target) {
+          await prefs.set("placement", target.position);
+          await close(true);
+        }
+      }
+    }
+  }
+  let choices: Choice[] = $derived.by(() => {
+    if (panel === "fonts" || panel === "cursor") {
+      const field = panel === "cursor" ? "cursorStyle" : "family";
+      return (panel === "cursor" ? cursorStyles : fonts).map((label) => ({
+        id: label,
+        label,
+        hint: prefs.values[field] === label ? "✓" : "",
+        action: () => {
+          void prefs.set(field, label).catch(report);
+          void close(true);
+        },
+      }));
+    }
+    const sessions = listedSessions.map(({ target, session: item }) => ({
+      id: JSON.stringify(["session", target.hostId, item.sessionId]),
+      searchOnly: panel !== "sessions",
+      label: item.label || item.sessionId,
+      detail: target.label,
+      action: () => {
+        void close();
+        void target.workspace.attachSession(item.sessionId).catch(report);
+      },
+    }));
+    if (panel === "sessions") return sessions;
+    const windows = plain
+      ? []
+      : activityTargets.flatMap((target) =>
+          Object.values(target.workspace.store()?.views ?? {}).flatMap((v) =>
+            v.windows.map((w) => ({
+              id: JSON.stringify([target.hostId, v.sessionId, w.windowId]),
+              label: w.label,
+              detail: v.label + " · " + target.label,
+              searchOnly: true,
+              action: () =>
+                void selectTab(v.sessionId, w.windowId, undefined, target).catch(report),
+            })),
+          ),
+        );
+    const commands = interfaceCommands
+      .filter((a) => a.id !== "command-palette" && enabled(a.id))
+      .map((a) => ({
+        id: a.id,
+        label:
+          a.id === "switch-terminal" ? (plain ? "Switch to Rex" : "Switch to Terminal") : a.label,
+        hint: hint(a.id),
+        next: a.next,
+        action: () => execute(a.id),
+      }));
+    return plain ? commands : [...commands, ...sessions, ...windows];
+  });
+  function startBinding(id: string) {
+    if (!interfaceCommands.some((a) => a.id === id)) return;
+    bindingId = id;
+    open("binding");
+  }
+  async function capture(event: KeyboardEvent) {
+    if (!bindingId || ["Meta", "Control", "Alt", "Shift"].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === "Escape") {
+      open("palette");
+      return;
+    }
+    const mods: Hotkey["modifiers"] = [];
+    if (mac ? event.metaKey : event.ctrlKey) mods.push("Mod");
+    if (event.altKey) mods.push("Alt");
+    if (event.shiftKey) mods.push("Shift");
+    await plugin.app.commands.setHotkeys(plugin.id + ":" + bindingId, [
+      { modifiers: mods, key: event.key },
+    ]);
+    open("palette");
+  }
+  function handleKey(event: KeyboardEvent) {
+    if (event.isComposing || event.defaultPrevented) return;
+    if (panel === "binding") {
+      void capture(event);
+      return;
+    }
+    if (
+      panel &&
+      event.key === "Escape" &&
+      event.target instanceof HTMLInputElement &&
+      event.target.value &&
+      ["palette", "fonts", "cursor", "sessions"].includes(panel)
+    )
+      return;
+    if (panel && event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (
+        panel === "fonts" ||
+        panel === "cursor" ||
+        panel === "sessions" ||
+        panel === "rename-tab" ||
+        panel === "rename-session"
+      )
+        open("palette");
+      else void close(true);
+    } else if (panel !== "page" && (event.metaKey || event.ctrlKey || event.altKey)) {
+      if (panel === "palette" && event.key === "Enter") return;
+      plugin.app.keymap.handleEvent(event);
+    }
+  }
+  function autofocus(node: HTMLElement) {
+    void tick().then(() => node.focus());
+  }
+  onMount(() => {
+    return plugin.terminalUI.attach({
+      element: surface!,
+      leaf,
+      run(id, checking) {
+        if (!enabled(id)) return false;
+        if (!checking) void run(id).catch(report);
+        return true;
+      },
+    });
+  });
+</script>
+
+<div
+  role="region"
+  class="terminal-workspace"
+  data-smoothing={prefs.values.smoothing}
+  data-position={placement}
+  data-palette-positioned={initialHeight > 0}
+  style:--palette-start-height={initialHeight + "px"}
+  bind:this={surface}
+  onkeydowncapture={handleKey}
+  aria-label="Terminal workspace"
+>
+  {#if plain || (context && view && context.store.provider === provider)}
+    {#snippet actionsBar()}
+      <div class="bar-actions" class:reverse={placement === "Right"}>
+        <button
+          bind:this={activityButton}
+          class="icon"
+          aria-pressed={panel === "activity"}
+          aria-label="Show Activity"
+          title={"Show Activity " + hint("show-activity")}
+          onclick={() => execute("show-activity")}><WorkspaceIcon name="eye" /></button
+        >
+        <button
+          class="icon"
+          aria-label="Command Palette"
+          title={"Command Palette " + hint("command-palette")}
+          onclick={() => execute("command-palette")}><WorkspaceIcon name="command" /></button
+        >
+        <button
+          class="icon"
+          aria-label={plain ? "New Terminal" : "New Tab"}
+          disabled={!enabled("new-tab")}
+          onclick={() => execute("new-tab")}><WorkspaceIcon name="plus" /></button
+        >
+      </div>
+    {/snippet}
+    {#snippet horizontalStrip()}
+      {#if plainPanel}
+        <div class="rex-window-strip" inert={modal}>
+          <TerminalTabBar label="Terminal windows" fill={!!prefs.values.fill} trailing={actionsBar}>
+            {#snippet leading()}
+              <button
+                class="mux-window-session"
+                disabled={!enabled("switch-terminal")}
+                aria-label="Terminal · Switch to Rex"
+                onclick={() => execute("switch-terminal")}
+              >
+                <WorkspaceIcon name="square-terminal" />Terminal
+              </button>
+            {/snippet}
+            {#snippet tabs()}
+              {#each shells as item (item.id)}
+                <TerminalTab
+                  id={item.id}
+                  label={item.getDisplayText()}
+                  selected={item === leaf}
+                  select={() => void plugin.app.workspace.revealLeaf(item)}
+                  confirmClose={!!prefs.values.confirmClose}
+                  close={() => item.detach()}
+                >
+                  {#snippet icon()}{#if Number(prefs.values.icons) > 0}<span
+                        class="tiles"
+                        class:mono={prefs.values.color === "Never" ||
+                          (prefs.values.color === "Selected tab" && item !== leaf)}
+                        aria-hidden="true"
+                        ><span class="tile"><WorkspaceIcon name="terminal" /></span></span
+                      >{/if}{/snippet}
+                </TerminalTab>
+              {/each}
+            {/snippet}
+          </TerminalTabBar>
+        </div>
+      {:else if view && context}
+        <div inert={modal} class="rex-window-strip">
+          <MuxWindowHeader
+            {context}
+            {view}
+            {windowId}
+            actions={actionsBar}
+            fill={!!prefs!.values.fill}
+            indicators={!!prefs!.values.indicators}
+          >
+            {#snippet tabIcon(tab)}
+              <TabIcons
+                store={context!.store}
+                {session}
+                {tab}
+                limit={Number(prefs!.values.icons)}
+                colored={prefs!.values.color === "Always" ||
+                  (prefs!.values.color === "Selected tab" && tab.windowId === windowId)}
+              />
+            {/snippet}
+          </MuxWindowHeader>
+        </div>
+      {/if}
+    {/snippet}
+    <TerminalShell {actionsBar} position={placement} inert={modal} {horizontalStrip}>
+      {#snippet tabs()}
+        {#if sidebarActivity}<Activity
+            targets={activityTargets}
+            {prefs}
+            {plain}
+            {offline}
+            choose={(...args) => void selectTab(...args).catch(report)}
+            sidebar
+            bind:filter={hostFilter}
+          />{:else}
+          <div class="terminal-tabs" class:fill={!!prefs.values.fill} aria-label="Terminal tabs">
+            {#if plain}
+              {#each shells as item (item.id)}
+                <button
+                  class="terminal-tab"
+                  class:active={item === leaf}
+                  aria-pressed={item === leaf}
+                  onclick={() => void plugin.app.workspace.revealLeaf(item)}
+                >
+                  <WorkspaceIcon name="terminal" />{item.getDisplayText()}
+                </button>
+              {/each}
+            {:else}
+              {#each vertical ? Object.values(context!.store.views) : view ? [view] : [] as group (group.sessionId)}
+                {#if !vertical || (group.label + " " + (hostLabel || hostId || "Server Rex"))
+                    .toLowerCase()
+                    .includes(hostFilter.trim().toLowerCase())}
+                  {#if vertical}<strong class="group-heading">{group.label}</strong>{/if}
+                  {#each group.windows as tab (tab.windowId)}
+                    <button
+                      class="terminal-tab"
+                      class:active={group.sessionId === session && tab.windowId === windowId}
+                      aria-pressed={group.sessionId === session && tab.windowId === windowId}
+                      onclick={() => selectTab(group.sessionId, tab.windowId)}
+                    >
+                      <TabIcons
+                        store={context!.store}
+                        session={group.sessionId}
+                        {tab}
+                        limit={Number(prefs.values.icons)}
+                        colored={prefs.values.color === "Always" ||
+                          (prefs.values.color === "Selected tab" &&
+                            group.sessionId === session &&
+                            tab.windowId === windowId)}
+                      />
+                      <span class="tab-label"
+                        >{tab.label}{#if vertical}<small
+                            >{windowPaneIds(tab).length}
+                            {windowPaneIds(tab).length === 1 ? "pane" : "panes"}</small
+                          >{/if}</span
+                      >
+                      {#if prefs.values.indicators}<MuxActivity
+                          activity={windowActivity(tab, (id) =>
+                            context!.store.program(group.sessionId, id),
+                          ).activity}
+                        />{/if}
+                    </button>
+                  {/each}
+                {/if}
+              {/each}
+            {/if}
+          </div>
+        {/if}
+      {/snippet}
+      {#snippet footer()}
+        {#if !plain || sidebarActivity}
+          {#if filterOpen}<Input
+              type="search"
+              aria-label="Filter hosts"
+              placeholder="Filter hosts"
+              bind:value={hostFilter}
+            />
+          {/if}
+          <div class="host-actions">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Filter hosts"
+              aria-pressed={filterOpen}
+              onclick={() => {
+                filterOpen = !filterOpen;
+                if (!filterOpen) hostFilter = "";
+              }}><WorkspaceIcon name="list-filter" /></Button
+            >
+            {#if !plain}
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="New Session"
+                onclick={() => execute("new-session")}><WorkspaceIcon name="plus" /></Button
+              ><Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Add Remote Host"
+                onclick={openHosts}><WorkspaceIcon name="server" /></Button
+              >
+            {/if}
+          </div>{/if}
+      {/snippet}
+
+      {#if plainPanel}
+        <div
+          class="terminal-body plain-shell terminal-pane-card"
+          inert={modal}
+          role="group"
+          aria-label={leaf.getDisplayText()}
+        >
+          <div class="terminal-pane-heading mux-pane-header">
+            <WorkspaceIcon name="terminal" /><span class="plain-pane-title"
+              >{leaf.getDisplayText()}</span
+            >
+            <PaneCloseButton
+              confirm={!!prefs.values.confirmClose}
+              lastPane
+              onclose={() => leaf.detach()}
+            />
+          </div>
+          <TerminalPanel {...plainPanel}>{#snippet toolbar()}{/snippet}</TerminalPanel>
+        </div>
+      {:else}
+        <div class="terminal-body" inert={modal}>
+          <MuxWindow {context} {provider} sessionId={session} {windowId}
+            >{#snippet header()}{/snippet}</MuxWindow
+          >
+        </div>
+      {/if}
+    </TerminalShell>
+    {#if modal && panel === "activity"}
+      <Popover.Root
+        open
+        onOpenChange={(value) => {
+          if (!value) void close(true);
+        }}
+      >
+        <Popover.Content
+          role="dialog"
+          aria-label="Activity"
+          class="overlay activity-popover"
+          portalProps={{ disabled: true }}
+          customAnchor={activityButton}
+          side={menuSide}
+          align="end"
+          sideOffset={6}
+          collisionBoundary={surface}
+          collisionPadding={5}
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          onCloseAutoFocus={(e) => e.preventDefault()}
+        >
+          <Activity
+            targets={activityTargets}
+            {prefs}
+            {plain}
+            {offline}
+            choose={(...args) => void selectTab(...args).catch(report)}
+          />
+        </Popover.Content>
+      </Popover.Root>
+    {:else if modal}
+      <Dialog.Root
+        open
+        onOpenChange={(value) => {
+          if (!value) void close(true);
+        }}
+      >
+        <Dialog.Content
+          class="overlay command-dialog"
+          portalProps={{ disabled: true }}
+          showCloseButton={false}
+          preventScroll={false}
+          aria-label="Terminal command palette"
+          onOpenAutoFocus={(event) => event.preventDefault()}
+          onCloseAutoFocus={(event) => event.preventDefault()}
+        >
+          <Dialog.Title class="sr-only">Terminal command palette</Dialog.Title>
+          {#if panel === "rename-tab" || panel === "rename-session"}
+            <form
+              class="rename-command"
+              onsubmit={(event) => {
+                event.preventDefault();
+                void rename().catch(report);
+              }}
+            >
+              <label class="rename-field">
+                <span class="context-chip">{renameLabel}</span>
+                <Input
+                  aria-label={renameLabel}
+                  placeholder={renamePlaceholder}
+                  bind:value={renameValue}
+                  {@attach autofocus}
+                />
+              </label>
+              <p>Type a new {panel === "rename-tab" ? "tab" : "session"} name</p>
+            </form>
+          {:else if panel === "binding"}
+            <div class="panel-heading"><h2>Change keybinding</h2></div>
+            <div class="record">
+              <Button variant="outline" {@attach autofocus}
+                >Press a shortcut for {interfaceCommands.find((a) => a.id === bindingId)
+                  ?.label}</Button
+              >
+              <Button
+                variant="ghost"
+                onclick={async () => {
+                  await plugin.app.commands.setHotkeys(plugin.id + ":" + bindingId, []);
+                  open("palette");
+                }}>Remove binding</Button
+              >
+            </div>
+          {:else}
+            {#key panel}<Picker
+                title={panel === "cursor"
+                  ? "Select Cursor Style…"
+                  : panel === "fonts"
+                    ? "Select Terminal Font…"
+                    : panel === "sessions"
+                      ? "Select Session…"
+                      : "Search commands…"}
+                contextLabel={panel === "cursor"
+                  ? "Cursor Style"
+                  : panel === "fonts"
+                    ? "Terminal Font"
+                    : panel === "sessions"
+                      ? "Session"
+                      : ""}
+                group={panel === "fonts" ? "Monospaced Fonts" : ""}
+                {choices}
+                back={panel === "palette" ? undefined : () => open("palette")}
+                rebind={panel === "palette" ? startBinding : undefined}
+              />{/key}
+          {/if}
+        </Dialog.Content></Dialog.Root
+      >
+    {/if}
+  {:else}<MuxWindow {context} {provider} sessionId={session} {windowId} />{/if}
+</div>

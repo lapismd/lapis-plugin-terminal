@@ -1,3 +1,5 @@
+export type TerminalCursorStyle = "block" | "bar" | "underline";
+
 export type TerminalRendererKind = "ghostty" | "plain";
 
 export type TerminalRendererSize = {
@@ -18,6 +20,7 @@ export type TerminalRenderer = {
    */
   setFixedSize?(size: TerminalRendererSize | null): void;
   /** Update the font of a mounted renderer while retaining its terminal buffer. */
+  setCursor?(style: TerminalCursorStyle, blink: boolean): void;
   setFont?(family: string, sizePx: number): void;
   /**
    * Marks whether this terminal is the active one. An inactive terminal shows

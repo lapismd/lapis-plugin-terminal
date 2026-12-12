@@ -30,7 +30,7 @@ vi.mock("svelte", () => ({
   mount: vi.fn(() => ({})),
   unmount: vi.fn(async () => {}),
 }));
-vi.mock("./terminal-panel.svelte", () => ({ default: {} }));
+vi.mock("./interface/TerminalSurface.svelte", () => ({ default: {} }));
 
 it("retires the view's PTY when layout replacement unloads it", async () => {
   const stop = vi.fn(async () => {});

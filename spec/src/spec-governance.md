@@ -121,3 +121,7 @@ packaged-runtime qualification. It adds host launch control, reconnect and the
 command terminal client (LPT-045 to LPT-048), and it appends the API 0.10 to
 0.12 and Design Core 0.14 to 0.16 cohorts through the authored widen-only peer
 path. Its release commit consumes both minor changesets into CHANGELOG.md.
+
+The shared terminal workspace carries a minor changeset for both plugin entry
+points. Its consumer acceptance uses the packed plugin in Server’s hosted
+terminal catalog and Desktop’s shared-plugin integration catalog.
