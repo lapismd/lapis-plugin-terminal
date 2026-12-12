@@ -11,7 +11,7 @@ const flush = async () => {
   }
 };
 
-function setup(settings: Partial<TerminalPluginSettings> = {}, remoteHostId?: string) {
+function setup(settings: Partial<TerminalPluginSettings> = {}, remoteHostId?: string, workspaceTabs = true) {
   const fake = createFakeMuxTerminalClient();
   fake.control.seedSession({
     sessionId: "s",
@@ -31,6 +31,7 @@ function setup(settings: Partial<TerminalPluginSettings> = {}, remoteHostId?: st
   const makeLeaf = (state: TerminalMuxViewState): MuxWindowLeaf => {
     const leaf: MuxWindowLeaf = {
       muxState: state,
+      select(next) { Object.assign(state, next); },
       close: vi.fn(() => {
         leaves.splice(leaves.indexOf(leaf), 1);
         workspace.unregister(leaf);
@@ -45,6 +46,7 @@ function setup(settings: Partial<TerminalPluginSettings> = {}, remoteHostId?: st
   };
   workspace = new MuxWorkspace({
     sessions: () => fake.client,
+    workspaceTabs: () => workspaceTabs,
     settings: () => ({ ...DEFAULT_TERMINAL_SETTINGS, ...settings }),
     createRenderer: async () => createPlainRenderer(),
     openLeaf: async (state, placement) => {
@@ -61,15 +63,19 @@ function setup(settings: Partial<TerminalPluginSettings> = {}, remoteHostId?: st
 }
 
 describe("mux workspace leaf lifecycle (LPT-023, LPT-026)", () => {
-  it("opens one leaf per window in provider order and reveals the active one", async () => {
-    const { workspace, opened, revealed, commits, windowIds } = setup();
+  it("opens a single leaf showing the active window and reuses it on tab changes", async () => {
+    const { workspace, opened, leaves, windowIds, mux } = setup({}, undefined, false);
     await workspace.attachSession("s");
+    expect(opened).toHaveLength(1);
+    const leaf = leaves[0]!;
+    expect(leaf.muxState.windowId).toBe(windowIds()[1]);
+    await workspace.revealWindow("s", windowIds()[0]!);
+    expect(leaf.muxState.windowId).toBe(windowIds()[0]);
+    await mux.closeWindow({ sessionId: "s", windowId: windowIds()[0]! });
     await flush();
-    expect(opened.map((entry) => entry.state.windowId)).toEqual(windowIds());
-    expect(opened.every((entry) => entry.placement === "main")).toBe(true);
-    expect(opened[0]!.state).toEqual({ provider: "fake-mux", sessionId: "s", windowId: windowIds()[0] });
-    expect(revealed).toEqual([windowIds()[1]]);
-    expect(commits).toContain("sync-terminal-mux-windows");
+    expect(leaves).toEqual([leaf]);
+    expect(leaf.muxState.windowId).toBe(windowIds()[0]);
+    expect(opened).toHaveLength(1);
   });
 
   it("opens in the main area by default and honours the bottom-panel setting", async () => {

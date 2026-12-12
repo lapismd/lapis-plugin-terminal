@@ -1,29 +1,32 @@
 import { View, type WorkspaceLeaf } from "@lapis-notes/api";
 import { mount, unmount } from "svelte";
+import { fromStore, writable } from "svelte/store";
 import { muxWindowTitle } from "./mux-layout";
-import MuxWindow from "./mux-window.svelte";
+import TerminalSurface from "../interface/TerminalSurface.svelte";
 import {
   parseTerminalMuxViewState,
   TERMINAL_MUX_VIEW_TYPE,
   type TerminalMuxViewState,
 } from "./mux-view-type";
 import type { MuxWindowLeaf } from "./mux-workspace";
-import type { TerminalMuxPluginHost } from "./mux-plugin-host";
+import type { TerminalPlugin } from "../terminal-plugin";
+import type { TerminalMuxPlugin } from "../terminal-mux-plugin";
 
 /**
- * One leaf per multiplexer window (LPT-021). State is
+ * A leaf tracks its selected multiplexer window (LPT-021). State is
  * `{provider, sessionId, windowId}`; the layout itself always comes from the
  * provider's latest view.
  */
 export class MuxWindowView extends View implements MuxWindowLeaf {
   #state: TerminalMuxViewState | null = null;
+  #windowId = fromStore(writable(""));
   #component: Record<string, unknown> | null = null;
   #stopHost: (() => void) | null = null;
   #registered = false;
 
   constructor(
     leaf: WorkspaceLeaf,
-    private readonly plugin: Pick<TerminalMuxPluginHost, "muxFor" | "onHostChange">,
+    private readonly plugin: TerminalPlugin | TerminalMuxPlugin,
   ) {
     super(leaf);
   }
@@ -40,7 +43,7 @@ export class MuxWindowView extends View implements MuxWindowLeaf {
     const state = this.#state;
     if (!state) return "Terminal window";
     const view = this.plugin.muxFor(state.hostId).store()?.view(state.sessionId);
-    return muxWindowTitle(view, state.windowId);
+    return muxWindowTitle(view, state.windowId, Boolean(this.plugin.terminalUI.preferences.values.workspaceTabs));
   }
 
   getIcon(): string {
@@ -56,6 +59,7 @@ export class MuxWindowView extends View implements MuxWindowLeaf {
     result?: Parameters<View["setState"]>[1],
   ): Promise<void> {
     this.#state = parseTerminalMuxViewState(state);
+    this.#windowId.current = this.muxState.windowId;
     await super.setState(state, result);
   }
 
@@ -79,18 +83,33 @@ export class MuxWindowView extends View implements MuxWindowLeaf {
   #remount(): void {
     if (this.#component) void unmount(this.#component);
     const state = this.muxState;
-    const context = this.plugin.muxFor(this.#state?.hostId).context();
-    this.#component = mount(MuxWindow, {
+    const context = this.plugin.muxFor(this.#state?.hostId).context(this);
+    if (context) context.confirmPaneClose = () => Boolean(this.plugin.terminalUI.preferences.values.confirmClose);
+    const selected = this.#windowId;
+    this.#component = mount(TerminalSurface, {
       target: this.containerEl,
       props: {
         context,
         provider: state.provider,
-        sessionId: state.sessionId,
-        windowId: state.windowId,
-        available: Boolean(this.#state) && this.plugin.muxFor(this.#state?.hostId).available,
+        session: state.sessionId,
+        get windowId() { return selected.current; },
+        plugin: this.plugin, leaf: this.leaf, hostId: state.hostId,
       },
     }) as Record<string, unknown>;
   }
+
+  select(state: TerminalMuxViewState) {
+    const old = this.muxState;
+    const moved = old.hostId !== state.hostId || old.sessionId !== state.sessionId || old.provider !== state.provider;
+    if (!moved && old.windowId === state.windowId) return;
+    if (moved && this.#registered) this.plugin.muxFor(old.hostId).unregister(this);
+    this.#state = state;
+    this.#windowId.current = state.windowId;
+    if (moved && this.#registered) this.plugin.muxFor(state.hostId).register(this);
+    if (moved) this.#remount();
+  }
+
+  get active(): boolean { return this.app.workspace.activeLeaf === this.leaf; }
 
   close(): void {
     if (!this.leaf.parent) return;

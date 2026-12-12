@@ -99,9 +99,11 @@ describe("TerminalPlugin contracts", () => {
     expect(panel).not.toContain("fallbackStatus");
   });
 
-  it("closes the owning leaf when the bound session exits", () => {
+  it("routes an exited shell to its owning tab and detaches the final leaf", () => {
     const view = readFileSync(resolve(sourceRoot, "terminal-view.ts"), "utf8");
-    expect(view).toContain("onSessionExit");
+    const panel = readFileSync(resolve(sourceRoot, "interface/ShellTabPanel.svelte"), "utf8");
+    expect(panel).toContain("onSessionExit={exit}");
+    expect(view).toContain("if (tab) this.closeTab(tab)");
     expect(view).toContain("this.leaf.detach()");
     expect(view).toContain("requestSaveLayout");
     expect(view).toContain("close-terminal-session");

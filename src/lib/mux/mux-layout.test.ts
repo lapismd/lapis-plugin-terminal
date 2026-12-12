@@ -200,6 +200,7 @@ describe("window leaf titles (LPT-032)", () => {
     expect(muxWindowTitle(one, "w1")).toBe("Onboarding");
     const two = { ...one, windows: [window("w1", "zsh"), window("w2", "logs")] };
     expect(muxWindowTitle(two, "w2")).toBe("Onboarding · logs");
+    expect(muxWindowTitle(two, "w2", true)).toBe("Onboarding");
   });
 
   it("falls back to the window label for an unnamed session", () => {

@@ -1,16 +1,14 @@
-import {
-  TERMINAL_SESSION_OWNER,
-  TerminalSessionOwner,
-} from "./terminal-session-owner";
+import { TerminalTabs, type ShellTab } from "./terminal-tabs.svelte";
 import { View, type WorkspaceLeaf } from "@lapis-notes/api";
 import { mount, unmount } from "svelte";
 import type { TerminalPlugin } from "./terminal-plugin";
-import TerminalPanel from "./terminal-panel.svelte";
+import TerminalSurface from "./interface/TerminalSurface.svelte";
 import { TERMINAL_VIEW_TYPE } from "./terminal-view-type";
 
 export class TerminalView extends View {
   private component: Record<string, unknown> | null = null;
-  readonly #sessionOwner: TerminalSessionOwner;
+  readonly tabs: TerminalTabs;
+  #inherited = false;
   #transferred = false;
   #stopExit: (() => void) | null = null;
 
@@ -21,13 +19,13 @@ export class TerminalView extends View {
     const previous =
       leaf.view instanceof TerminalView &&
       leaf.view.plugin === plugin &&
-      !leaf.view.#sessionOwner.closed
+      leaf.view.tabs.active &&
+      !leaf.view.tabs.active.owner.closed
         ? leaf.view
         : null;
     super(leaf);
-    this.#sessionOwner = previous
-      ? previous.#sessionOwner
-      : new TerminalSessionOwner(plugin.sessions);
+    this.tabs = previous?.tabs ?? new TerminalTabs(plugin);
+    this.#inherited = Boolean(previous);
     if (previous) previous.#transferred = true;
   }
 
@@ -36,12 +34,7 @@ export class TerminalView extends View {
   }
 
   getDisplayText(): string {
-    return `Terminal ${this.state.terminalNumber ?? 1}`;
-  }
-
-  /** A user command's start request for this view's shell (LPT-045). */
-  requestStart(): void {
-    this.#sessionOwner.requestStart();
+    return `Terminal ${this.tabs.selected}`;
   }
 
   getIcon(): string {
@@ -50,9 +43,17 @@ export class TerminalView extends View {
 
   getState(): Record<string, unknown> {
     const state = { ...super.getState() };
-    if (this.#sessionOwner.sessionId)
-      state.sessionId = this.#sessionOwner.sessionId;
+    delete state.terminalTabs;
+    if (state.terminalNumber !== undefined || this.tabs.items.length > 1)
+      state.terminalNumber = this.tabs.selected;
+    const id = this.tabs.active?.owner.sessionId;
+    if (id) state.sessionId = id;
     else delete state.sessionId;
+    if (this.tabs.items.length > 1)
+      state.terminalTabs = this.tabs.items.map(({ number, owner }) => ({
+        terminalNumber: number,
+        ...(owner.sessionId ? { sessionId: owner.sessionId } : {}),
+      }));
     // A start request belongs to one user action and is never restored.
     delete state.start;
     return state;
@@ -62,20 +63,42 @@ export class TerminalView extends View {
     state: Record<string, unknown>,
     result?: Parameters<View["setState"]>[1],
   ): Promise<void> {
-    if (typeof state.sessionId === "string") {
-      this.#sessionOwner.restore(state.sessionId);
+    if (!this.#inherited) this.tabs.restore(state);
+    this.#inherited = true;
+    await super.setState({ ...state, terminalNumber: this.tabs.selected }, result);
+  }
+
+  requestStart(): void {
+    this.tabs.active.owner.requestStart();
+  }
+
+  saveTabs = () => {
+    if (this.leaf.parent && !this.#transferred)
+      this.app.workspace.requestSaveLayout({ source: "api", operation: "update-terminal-tabs" });
+  };
+  addTab() {
+    this.tabs.add();
+    this.saveTabs();
+  }
+  selectTab(tab: ShellTab) {
+    this.tabs.selected = tab.number;
+    this.saveTabs();
+  }
+  closeTab(tab: ShellTab) {
+    if (!this.tabs.items.includes(tab)) return;
+    if (this.tabs.items.length === 1) {
+      this.closeOwningLeaf();
+      return;
     }
-    // The workspace keeps requested state on the leaf, so a start request in
-    // view state would relaunch every re-created view (LPT-045). Commands call
-    // `requestStart()` instead; a stray `start` key is dropped.
-    const { start: _start, ...restored } = state;
-    await super.setState(
-      {
-        ...restored,
-        terminalNumber: this.plugin.reserveTerminalNumber(state.terminalNumber),
-      },
-      result,
+    void this.tabs.remove(tab)?.catch((error) =>
+      this.plugin.app.notifications.notify({
+        source: this.plugin.id,
+        title: "Terminal",
+        severity: "error",
+        message: String(error),
+      }),
     );
+    this.saveTabs();
   }
 
   protected onOpen(): Promise<void> {
@@ -83,27 +106,24 @@ export class TerminalView extends View {
   }
 
   protected onClose(): Promise<void> {
-    return this.#transferred ? Promise.resolve() : this.#sessionOwner.close();
+    return this.#transferred ? Promise.resolve() : this.tabs.close();
   }
 
   onload(): void {
     if (this.component) return;
     this.#stopExit = this.plugin.sessions.onExit((sessionId) => {
-      if (sessionId === this.#sessionOwner.sessionId) this.closeOwningLeaf();
+      const tab = this.tabs.items.find((item) => item.owner.sessionId === sessionId);
+      if (tab) this.closeTab(tab);
     });
-    this.component = mount(TerminalPanel, {
+    this.component = mount(TerminalSurface, {
       target: this.containerEl,
-      context: new Map([[TERMINAL_SESSION_OWNER, this.#sessionOwner]]),
       props: {
-        app: this.app,
         plugin: this.plugin,
-        sessionId: this.#sessionOwner.sessionId,
-        onSessionId: (sessionId: string | null) => {
-          if (sessionId) this.#sessionOwner.restore(sessionId);
-          else this.#sessionOwner.forget(this.#sessionOwner.sessionId);
-        },
-        onSessionExit: () => {
-          this.closeOwningLeaf();
+        leaf: this.leaf,
+        plainPanel: {
+          app: this.app,
+          plugin: this.plugin,
+          view: this,
         },
       },
     }) as Record<string, unknown>;
@@ -135,7 +155,7 @@ export class TerminalView extends View {
       // WorkspaceLeaf replaces its View synchronously. Give the replacement
       // constructor a turn to claim this owner before retiring its shell.
       await Promise.resolve();
-      if (!this.#transferred) await this.#sessionOwner.close();
+      if (!this.#transferred) await this.tabs.close();
     }
   }
 }

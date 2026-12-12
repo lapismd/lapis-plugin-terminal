@@ -10,7 +10,14 @@ const USER_INPUT_WINDOW_MS = 1000;
 function watch(doc: Document): void {
   if (watched.has(doc) || typeof doc.addEventListener !== "function") return;
   watched.add(doc);
-  const mark = () => recentInput.set(doc, Date.now());
+  let expiry: ReturnType<typeof setTimeout> | undefined;
+  const mark = () => {
+    recentInput.set(doc, Date.now());
+    // Native tab navigation and pointer focus run as part of this input task.
+    // Later Ghostty mounts must not inherit the previous interaction.
+    clearTimeout(expiry);
+    expiry = setTimeout(() => recentInput.delete(doc), 0);
+  };
   doc.addEventListener("pointerdown", mark, true);
   doc.addEventListener("keydown", mark, true);
 }

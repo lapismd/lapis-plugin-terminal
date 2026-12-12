@@ -21,12 +21,14 @@
     sessionId = null,
     onSessionId,
     onSessionExit,
+    toolbar,
   }: {
     app?: App;
     plugin: TerminalPlugin;
     sessionId?: string | null;
     onSessionId: (sessionId: string | null) => void;
     onSessionExit?: () => void;
+    toolbar?: import('svelte').Snippet;
   } = $props();
 
   const sessionOwner = getContext<TerminalSessionOwner | undefined>(
@@ -229,6 +231,9 @@
       error,
     )}
   {:else}
+    {#if toolbar}
+      {@render toolbar()}
+    {:else}
     <div class="terminal-toolbar">
       <Button
         variant="ghost"
@@ -241,6 +246,7 @@
         <WorkspaceIcon name="plus" />
       </Button>
     </div>
+    {/if}
     {#key rendererKey}
       <div
         class="terminal-surface"
@@ -340,8 +346,8 @@
   .terminal-surface {
     position: relative;
     /* Grayscale smoothing keeps canvas glyphs at native stroke weight. */
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+    -webkit-font-smoothing: var(--terminal-smoothing, antialiased);
+    -moz-osx-font-smoothing: var(--terminal-osx-smoothing, grayscale);
     flex: 1;
     /* Outside the measured element, so fitting is unaffected. A small top
        inset keeps the first row off the panel's edge. */
