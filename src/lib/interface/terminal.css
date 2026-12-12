@@ -243,8 +243,27 @@
   .activity-row span small {
     display: block;
   }
-  .record {
+  .binding-editor {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    gap: 8px;
     padding: 12px;
+    overflow-wrap: anywhere;
+  }
+  .binding-editor > button {
+    height: auto;
+    min-height: 32px;
+    white-space: normal;
+  }
+  .binding-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .binding-actions > :last-child {
+    margin-inline-start: auto;
   }
   .activity-list {
     padding: 4px 7px 7px;
@@ -432,10 +451,6 @@
   }
   .vertical .host-actions {
     align-self: flex-end;
-  }
-  :scope .record {
-    display: flex;
-    gap: 8px;
   }
 
   .rex-window-strip {

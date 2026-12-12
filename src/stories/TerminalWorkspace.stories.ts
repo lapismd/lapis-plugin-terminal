@@ -1,4 +1,4 @@
-import type { App } from "@lapis-notes/api";
+import type { App, Hotkey } from "@lapis-notes/api";
 import type { Meta, StoryObj } from "@storybook/svelte-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import rexGuide from "../../skills/lapis-rex/SKILL.md?raw";
@@ -167,8 +167,10 @@ export const ShortcutRegistration: Story = {
     await userEvent.type(input, "Show Activity");
     await userEvent.keyboard(`{${mod}>}{Enter}{/${mod}}`);
     const recorder = await ui.findByRole("button", { name: /Press a shortcut/ });
-    recorder.focus();
+    expect(recorder).toHaveFocus();
     await userEvent.keyboard(`{${mod}>}{Shift>}Y{/Shift}{/${mod}}`);
+    expect(recorder).toHaveTextContent("Y");
+    await userEvent.keyboard("{Enter}");
     await waitFor(() =>
       expect(ui.getByRole("option", { name: /Show Activity/ })).toHaveTextContent("Y"),
     );
@@ -192,6 +194,73 @@ export const ShortcutRegistration: Story = {
     await userEvent.keyboard(`{${mod}>}{Shift>}Y{/Shift}{/${mod}}`);
     expect(ui.queryByRole("dialog")).toBeNull();
   },
+};
+
+async function checkKeybindingEditor(canvasElement: HTMLElement, pluginId: string) {
+  const ui = within(canvasElement);
+  const trigger = await ui.findByRole("button", { name: "Command Palette" }, { timeout: 15000 });
+  const { __lapisApp: app } = ui.getByTestId("terminal-workspace-demo") as HTMLElement & { __lapisApp: App };
+  const id = pluginId + ":decrease-font";
+  const mac = /mac/i.test(navigator.platform);
+  const openEditor = async () => {
+    const search = await ui.findByRole("combobox", { name: /Search commands/ });
+    await userEvent.type(search, "Decrease Font Size");
+    await userEvent.keyboard(mac ? "{Meta>}{Enter}{/Meta}" : "{Control>}{Enter}{/Control}");
+    return ui.findByRole("button", { name: /Press a shortcut/ });
+  };
+  await userEvent.click(trigger);
+  const recorder = await openEditor();
+  const dialog = ui.getByRole("dialog");
+  const remove = ui.getByRole("button", { name: "Remove binding" });
+  const bounds = dialog.getBoundingClientRect();
+  for (const control of within(dialog).getAllByRole("button")) {
+    const rect = control.getBoundingClientRect();
+    expect(rect.left).toBeGreaterThanOrEqual(bounds.left);
+    expect(rect.right).toBeLessThanOrEqual(bounds.right);
+    expect(rect.bottom).toBeLessThanOrEqual(bounds.bottom);
+    expect(control.scrollWidth).toBeLessThanOrEqual(control.clientWidth + 1);
+  }
+  expect(remove.textContent?.trim()).toBe("");
+  expect(ui.getByText("Decrease Font Size", { exact: true })).toBeVisible();
+  expect(ui.getByText("None", { exact: true })).toBeVisible();
+  expect(ui.getByRole("button", { name: "Save binding" })).toBeDisabled();
+  expect(recorder).toHaveFocus();
+  await userEvent.keyboard("{Control>}{Shift>}Y{/Shift}{/Control}");
+  const label = mac ? "Ctrl+⇧Y" : "Ctrl+Shift+Y";
+  expect(recorder).toHaveTextContent(label);
+  expect(app.commands.isHotkeyCustomized(id)).toBe(false);
+  await userEvent.click(ui.getByRole("button", { name: "Cancel" }));
+  expect(app.commands.isHotkeyCustomized(id)).toBe(false);
+
+  const original: Hotkey[] = [{ modifiers: ["Alt"], key: "A" }, { modifiers: ["Shift"], key: "B" }];
+  await app.commands.setHotkeys(id, original);
+  await openEditor();
+  expect(ui.getByText(mac ? "Alt+A / ⇧B" : "Alt+A / Shift+B")).toBeVisible();
+  await userEvent.keyboard("{Control>}z{/Control}{Escape}");
+  expect(app.commands.getEffectiveHotkeys(id)).toEqual(original);
+  const edit = await openEditor();
+  await userEvent.keyboard("{Control>}x{/Control}{Control>}{Shift>}Y{/Shift}{/Control}");
+  expect(edit).toHaveTextContent(label);
+  expect(app.commands.getEffectiveHotkeys(id)).toEqual(original);
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
+  await waitFor(() => expect(ui.getByRole("option", { name: /Decrease Font Size/ })).toHaveTextContent(label));
+  expect(app.commands.getEffectiveHotkeys(id)).toEqual([{ modifiers: [mac ? "Ctrl" : "Mod", "Shift"], key: "Y" }]);
+  await openEditor();
+  expect(ui.getByText(label, { exact: true })).toBeVisible();
+  await userEvent.click(ui.getByRole("button", { name: "Remove binding" }));
+  await waitFor(() => expect(ui.getByRole("option", { name: "Decrease Font Size" })).toBeVisible());
+  expect(app.commands.getEffectiveHotkeys(id)).toEqual([]);
+  await openEditor();
+}
+
+export const TerminalKeybindingEditor: Story = {
+  args: { surface: "terminal" },
+  play: ({ canvasElement }) => checkKeybindingEditor(canvasElement, "terminal"),
+};
+export const RexKeybindingEditor: Story = {
+  args: { surface: undefined, mode: "standalone-rex" },
+  play: ({ canvasElement }) => checkKeybindingEditor(canvasElement, "rex"),
 };
 
 export const SharedPreferences: Story = {
