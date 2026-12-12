@@ -18,13 +18,17 @@ const LOGIN = "Last login: Thu Dec 10 16:58:02 on ttys004";
  * in-memory Rex with a named session of three windows plus a second session.
  */
 export function createStoryTerminalClient(
-  extra: Pick<FakeMuxClientOptions, "location" | "rexHostId" | "hosts"> = {},
+  extra: Pick<FakeMuxClientOptions, "location" | "rexHostId" | "hosts"> & {
+    /** `explicit` adds `launch` and an `attach` that replays a prompt (LPT-045, LPT-046). */
+    launch?: "explicit";
+  } = {},
 ): {
   client: TerminalSessionClient;
   control: FakeMuxControl;
 } {
+  const { launch, ...muxOptions } = extra;
   const fake = createFakeMuxTerminalClient({
-    ...extra,
+    ...muxOptions,
     screen: (pane) =>
       pane.label === "zsh"
         ? `${LOGIN}\r\n${storyPrompt()}`
@@ -94,6 +98,16 @@ export function createStoryTerminalClient(
       };
     },
     mux: fake.mux,
+    ...(launch
+      ? {
+          launch,
+          async attach(sessionId: string) {
+            if (!shells.has(sessionId)) return false;
+            setTimeout(() => emit(sessionId, `${LOGIN}\r\n${storyPrompt()}`), 0);
+            return true;
+          },
+        }
+      : {}),
   };
   return { client, control: fake.control };
 }

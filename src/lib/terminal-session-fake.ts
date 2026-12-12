@@ -5,9 +5,25 @@ export type TerminalSessionSummary = {
   status?: string;
 };
 
+/**
+ * `auto` (the default) starts a shell whenever a terminal view has none.
+ * `explicit` starts one only for Open Terminal, New Terminal, the ribbon or
+ * the view's Start action; restored and seeded views wait (LPT-045).
+ */
+export type TerminalLaunchPolicy = "auto" | "explicit";
+
 export type TerminalSessionClient = {
   available: boolean;
   reason: string | null;
+  /** When views start shells (LPT-045); `auto` when omitted. */
+  launch?: TerminalLaunchPolicy;
+  /**
+   * Re-follow a retained session after the renderer restarts (LPT-046). The
+   * client replays the output it retains, then live output, through
+   * `onOutput`; the panel subscribes first. Resolves `false` when the session
+   * is gone. Without it the panel probes a restored session with `resize`.
+   */
+  attach?(sessionId: string): Promise<boolean>;
   create(options?: {
     cols?: number;
     rows?: number;

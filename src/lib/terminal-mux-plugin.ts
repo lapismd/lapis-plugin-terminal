@@ -26,7 +26,7 @@ import type {
 } from "./renderers/terminal-renderer";
 import { TERMINAL_PLUGIN_VERSION } from "./terminal-plugin";
 import {
-  createHostTerminalSessionClient,
+  hostBridgeTerminalSessionClient,
   type TerminalSessionClient,
 } from "./terminal-session-client";
 import {
@@ -89,7 +89,7 @@ export class TerminalMuxPlugin extends Plugin implements TerminalMuxPluginHost {
     options: TerminalMuxPluginOptions = {},
   ) {
     super(app, pluginManifest);
-    this.#sessions = sessions ?? createHostTerminalSessionClient();
+    this.#sessions = sessions ?? hostBridgeTerminalSessionClient();
     this.#sessionDefaults = options.sessionDefaults;
     const appearance = options.appearance;
     this.#rendererFactory = () => createGhosttyRenderer(appearance);

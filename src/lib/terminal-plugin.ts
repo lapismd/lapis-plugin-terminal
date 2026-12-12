@@ -27,7 +27,7 @@ import type {
 } from "./renderers/terminal-renderer";
 import {
   createFakeTerminalSessionClient,
-  createHostTerminalSessionClient,
+  hostBridgeTerminalSessionClient,
   type TerminalSessionClient,
 } from "./terminal-session-client";
 import {
@@ -77,7 +77,7 @@ export class TerminalPlugin extends Plugin implements TerminalMuxPluginHost {
     appearance?: TerminalAppearanceOptions,
   ) {
     super(app, pluginManifest);
-    this.#sessions = sessions ?? createHostTerminalSessionClient();
+    this.#sessions = sessions ?? hostBridgeTerminalSessionClient();
     this.#rendererFactory = () => createGhosttyRenderer(appearance);
   }
 
@@ -205,7 +205,11 @@ export class TerminalPlugin extends Plugin implements TerminalMuxPluginHost {
     }
     await leaf.setViewState({
       type: TERMINAL_VIEW_TYPE,
-      state: { terminalNumber: this.reserveTerminalNumber() },
+      state: {
+        terminalNumber: this.reserveTerminalNumber(),
+        // Only user commands ask for a shell; a seeded leaf never does.
+        ...(activate ? { start: true } : {}),
+      },
     });
     return leaf;
   }
@@ -241,6 +245,8 @@ export class TerminalPlugin extends Plugin implements TerminalMuxPluginHost {
   }
 
   private async seedDefaultTerminal(current: () => boolean): Promise<void> {
+    // Hosts that start shells only on request seed no leaf (LPT-045).
+    if (this.#sessions.launch === "explicit") return;
     if (this.app.workspace.getLeavesOfType(TERMINAL_VIEW_TYPE).length > 0) {
       return;
     }

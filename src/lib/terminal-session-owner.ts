@@ -11,6 +11,7 @@ export class TerminalSessionOwner {
   #id: string | null = null;
   #pending: Promise<TerminalSessionSummary> | null = null;
   #closed = false;
+  #startRequested = false;
   constructor(
     private readonly sessions: TerminalSessionClient,
     private readonly changed: (id: string | null) => void = () => {},
@@ -20,6 +21,13 @@ export class TerminalSessionOwner {
   }
   get closed(): boolean {
     return this.#closed;
+  }
+  /** Whether a user action asked this view for a shell (LPT-045). */
+  get startRequested(): boolean {
+    return this.#startRequested;
+  }
+  requestStart(): void {
+    this.#startRequested = true;
   }
   restore(id: string): void {
     if (!this.#id && !this.#pending) this.#id = id;

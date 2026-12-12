@@ -78,6 +78,62 @@ export const TerminalPanel: Story = {
   },
 };
 
+type ExplicitApp = {
+  workspace: {
+    getLeavesOfType(type: string): Array<{ view: { getState(): Record<string, unknown> } }>;
+    getBottomLeaf(): {
+      setViewState(state: { type: string; state: Record<string, unknown> }): Promise<void>;
+    };
+  };
+  plugins: { plugins: Map<string, { createTerminal(): Promise<unknown> }> };
+};
+
+/**
+ * A host that starts shells only on request (LPT-045, LPT-046): no seeded
+ * leaf, New Terminal starts a shell, a restored tab whose shell is gone waits
+ * for Start, and a restored tab whose shell is retained reattaches.
+ */
+export const ExplicitLaunch: Story = {
+  args: { mode: "explicit" },
+  play: async ({ canvasElement }) => {
+    const canvas = await ready(canvasElement);
+    const demo = canvasElement.querySelector("[data-testid=terminal-workspace-demo]") as HTMLElement & {
+      __lapisApp?: ExplicitApp;
+    };
+    const app = demo.__lapisApp!;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(app.workspace.getLeavesOfType("terminal")).toHaveLength(0);
+
+    await app.plugins.plugins.get("terminal")!.createTerminal();
+    await waitFor(() => expect(canvas.getByTestId("terminal-panel")).toHaveAttribute("aria-busy", "false"), {
+      timeout: 15_000,
+    });
+    expect(canvas.queryByTestId("terminal-start")).toBeNull();
+    const retained = await waitFor(() => {
+      const id = app.workspace.getLeavesOfType("terminal")[0]!.view.getState().sessionId;
+      expect(typeof id).toBe("string");
+      return id as string;
+    });
+
+    // A tab restored from a saved layout carries only its session ID.
+    const restore = async (sessionId: string) => {
+      const leaf = app.workspace.getBottomLeaf();
+      await leaf.setViewState({ type: "terminal", state: { sessionId } });
+    };
+    await restore("story-shell-gone");
+    const start = await waitFor(() => canvas.getByTestId("terminal-start"), { timeout: 15_000 });
+    await within(start).getByRole("button", { name: "Start" }).click();
+    await waitFor(() => expect(canvas.queryByTestId("terminal-start")).toBeNull(), { timeout: 15_000 });
+
+    await restore(retained);
+    await waitFor(
+      () => expect(canvas.getAllByTestId("terminal-panel").at(-1)).toHaveAttribute("aria-busy", "false"),
+      { timeout: 15_000 },
+    );
+    expect(canvas.queryByTestId("terminal-start")).toBeNull();
+  },
+};
+
 /**
  * Only the Rex features, under the `rex` plugin, for a host that keeps its
  * own `terminal` plugin (LPT-042): Rex windows and commands, no Terminal panel.
