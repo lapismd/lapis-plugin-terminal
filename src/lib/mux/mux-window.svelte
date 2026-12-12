@@ -38,6 +38,7 @@
     sessionId,
     windowId,
     available = true,
+    header,
   }: {
     context: MuxRenderContext | null;
     provider: string;
@@ -45,6 +46,7 @@
     windowId: string;
     /** The host reports a mux client for this provider. */
     available?: boolean;
+    header?: import("svelte").Snippet;
   } = $props();
 
   let usable = $derived(
@@ -232,7 +234,11 @@
       "This window no longer exists in the multiplexer session.",
     )}
   {:else}
-    <MuxWindowHeader context={context!} {view} {windowId} />
+    {#if header}
+      {@render header()}
+    {:else}
+      <MuxWindowHeader context={context!} {view} {windowId} />
+    {/if}
     <!-- Pane moves start only from a pane's title chip. -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
@@ -344,7 +350,7 @@
     flex: 1;
     min-width: 0;
     min-height: 0;
-    padding: 0 var(--mux-window-gap) var(--mux-window-gap);
+    padding: var(--mux-window-body-padding, 0 var(--mux-window-gap) var(--mux-window-gap));
     background: var(--ui-workspace-muted, var(--muted, transparent));
   }
 

@@ -10,6 +10,15 @@ function fakeDocument() {
 }
 
 describe("user focus", () => {
+  it("ignores focus from a later renderer mount after an input event finishes", async () => {
+    const { doc, fire } = fakeDocument();
+    trackUserFocus({ ownerDocument: doc } as Element);
+    fire("keydown");
+    expect(isUserFocus(doc)).toBe(true);
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(isUserFocus(doc)).toBe(false);
+  });
+
   it("LPT-027 treats focus without recent input as programmatic", () => {
     const { doc, fire } = fakeDocument();
     trackUserFocus({ ownerDocument: doc } as Element);

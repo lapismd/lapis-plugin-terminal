@@ -17,6 +17,7 @@ export type TerminalWorkspaceDemoMode =
   | "rex"
   | "terminal"
   | "settings"
+  | "parity"
   | "standalone-rex"
   | "explicit";
 
@@ -45,9 +46,10 @@ export async function bootTerminalWorkspaceDemo(
   if (!rex.available) story.control.setAvailable(false, "Rex is not enabled");
   const app = new App({
     version: "0.0.1-story",
+    markdownRenderer: async (text, element) => { element.textContent = text; },
     configPath: ".lapis/app.json",
     adapter: new MemoryVaultAdapter(
-      { "Welcome.md": "# Welcome\n\nA Lapis vault with Rex attached.\n" },
+      { ...(mode === "parity" ? { ".lapis/hotkeys.json": "{}" } : {}), "Welcome.md": "# Welcome\n\nA Lapis vault with Rex attached.\n" },
       { name: "Terminal Workspace", vaultId: "terminal-workspace", clock: 1_700_000_000_000 },
     ),
     appDatabase: new MemoryAppDatabase("terminal-workspace"),
@@ -76,6 +78,7 @@ export async function bootTerminalWorkspaceDemo(
   ]);
 
   await app.vault.load();
+  if (mode === "parity") await app.commands.loadHotkeys();
   await app.configuration.load();
   await app.plugins.loadPlugins({
     communityPlugins: "disabled",
@@ -112,8 +115,8 @@ export async function bootTerminalWorkspaceDemo(
     app.workspace.setBottomPanelOpen(false);
   } else if (mode === "terminal") {
     await plugin.createTerminal();
-  } else if (mode === "explicit") {
-    // LPT-045: no leaf is seeded; the story drives the views itself.
+  } else if (mode === "explicit" || mode === "parity") {
+    // These stories drive their own views.
   } else {
     getWorkspaceHostBinding(app.workspace).controller.settings.open({
       sectionId: REX_HOSTS_SECTION_ID,

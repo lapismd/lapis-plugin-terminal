@@ -38,7 +38,7 @@ async function panes(canvasElement: HTMLElement, count: number, renderers = 0) {
   );
   // Let the focused pane's deferred Ghostty focus settle first.
   await new Promise((resolve) => setTimeout(resolve, 50));
-  return canvas;
+  return within(canvas.getByTestId("mux-story"));
 }
 
 function rootSplit(canvasElement: HTMLElement): MuxSplitNode {
@@ -193,11 +193,9 @@ export const PaneControls: Story = {
     // Closing a pane asks first, then sends closePane.
     const shell = canvas.getByRole("group", { name: "shell" });
     await userEvent.click(within(shell).getByRole("button", { name: "Close pane" }));
+    expect(control(canvasElement).calls.some(call => call.method === "closePane")).toBe(false);
+    await userEvent.click(within(shell).getByRole("button", { name: "Click again to close this pane" }));
     await panes(canvasElement, 2, 2);
-    const root = canvasElement.querySelector<HTMLElement & { __muxConfirms?: string[] }>(
-      '[data-testid="mux-story"]',
-    );
-    expect(root?.__muxConfirms).toEqual(["Close pane"]);
     expect(control(canvasElement).calls.some((call) => call.method === "closePane")).toBe(true);
   },
 };
@@ -396,7 +394,16 @@ export const WindowHeader: Story = {
       ).toEqual({ label: "Release" }),
     );
     // LPT-032: hovering a tab reveals its close button.
-    expect(canvas.getAllByTestId("mux-window-tab-close")).toHaveLength(2);
+    const closeControls = canvas.getAllByTestId("mux-window-tab-close");
+    expect(closeControls).toHaveLength(2);
+    const tab = canvas.getAllByTestId("mux-window-tab")[0]!;
+    const closeControl = closeControls[0]!;
+    const restingBounds = tab.getBoundingClientRect();
+    expect(getComputedStyle(tab).paddingInlineEnd).toBe(getComputedStyle(tab).paddingInlineStart);
+    expect(getComputedStyle(closeControl).position).toBe("absolute");
+    tab.focus();
+    await waitFor(() => expect(getComputedStyle(closeControl).opacity).toBe("1"));
+    expect(tab.getBoundingClientRect().width).toBe(restingBounds.width);
     // LPT-032: the session menu renames the session in place.
     await userEvent.click(canvas.getByTestId("mux-session-menu"));
     await userEvent.click(await body.findByTestId("mux-session-rename"));

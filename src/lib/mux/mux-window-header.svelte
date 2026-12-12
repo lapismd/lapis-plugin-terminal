@@ -2,7 +2,7 @@
   import * as CommandView from "@lapismd/design-core/shadcn/command-view";
   import * as Popover from "@lapismd/design-core/shadcn/popover";
   import { WorkspaceIcon } from "@lapismd/design-core/workspace/icon";
-  import { tick } from "svelte";
+  import { tick, type Snippet } from "svelte";
   import { windowPaneIds } from "./mux-layout";
   import type { MuxRenderContext } from "./mux-render-context";
   import type { MuxSessionSummary, MuxSessionView, MuxWindow } from "./mux-types";
@@ -15,11 +15,16 @@
     context,
     view,
     windowId,
+    actions, tabIcon, fill = false, indicators = true,
   }: {
     context: MuxRenderContext;
     view: MuxSessionView;
     /** The window this leaf shows; its tab is selected. */
     windowId: string;
+    actions?: Snippet;
+    tabIcon?: Snippet<[MuxWindow]>;
+    fill?: boolean;
+    indicators?: boolean;
   } = $props();
 
   let sessionLabel = $derived(
@@ -327,7 +332,7 @@
   <!-- While a tab is renamed its field replaces the tab; a tablist may only
        own tabs, so the strip is a plain group until the rename ends. -->
   <div
-    class="mux-window-tabs"
+    class="mux-window-tabs" class:fill
     role={renamingWindow ? "group" : "tablist"}
     aria-label={`${sessionLabel} windows`}
   >
@@ -377,6 +382,7 @@
             }
           }}
         >
+          {#if tabIcon}{@render tabIcon(window)}{:else}
           <span
             class={["mux-window-tab-glyph", { "mux-window-tab-glyph--stacked": stacked }]}
             aria-hidden="true"
@@ -384,8 +390,9 @@
           >
             <MuxAppIcon icon={app.icon} />
           </span>
+          {/if}
           <span class="mux-window-tab-label" {@attach trackOverflow}>{window.label}</span>
-          <MuxActivityIndicator activity={summary.activity} appName={app.name} {stale} />
+          {#if indicators}<MuxActivityIndicator activity={summary.activity} appName={app.name} {stale} />{/if}
         </button>
         <!-- A tablist may only own tabs, so the pointer-only close control is
              hidden from assistive tech; the tab itself closes with Delete. -->
@@ -403,6 +410,7 @@
     {/each}
   </div>
 
+  {#if actions}{@render actions()}{:else}
   <button
     type="button"
     class="mux-window-header-action"
@@ -413,6 +421,7 @@
   >
     <WorkspaceIcon name="plus" />
   </button>
+  {/if}
 </header>
 
 <style>
@@ -422,7 +431,7 @@
     align-items: center;
     gap: 0.5rem;
     min-width: 0;
-    padding: 0.375rem var(--mux-window-gap, 7px) 0.5rem;
+    padding: 0.375rem var(--mux-window-gap, 7px) var(--mux-header-padding-end, 0.5rem);
     background: var(--ui-workspace-muted, var(--muted, transparent));
     font-size: 0.8125rem;
     user-select: none;
@@ -545,6 +554,8 @@
       0 1px 2px rgb(0 0 0 / 0.06);
   }
 
+  .mux-window-tabs.fill, .mux-window-tabs.fill .mux-window-tab-item { flex:1; }
+
   .mux-window-tab {
     display: inline-flex;
     flex: 1 1 auto;
@@ -552,8 +563,7 @@
     gap: 0.5rem;
     min-width: 0;
     height: 100%;
-    /* Room for the close button, so hovering never hides a short label. */
-    padding: 0 1.875rem 0 0.4375rem;
+    padding: 0 0.4375rem;
     border: 0;
     border-radius: inherit;
     background: transparent;
@@ -640,7 +650,9 @@
 
   .mux-window-tab-close {
     position: absolute;
-    right: 0.25rem;
+    inset-inline-end: 0.25rem;
+    z-index: 1;
+    pointer-events: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -657,8 +669,21 @@
     --ui-workspace-icon-size: 0.8125rem;
   }
 
-  .mux-window-tab-item:hover .mux-window-tab-close {
+  .mux-window-tab-item:has(.mux-window-tab-close):is(:hover, :focus-within)::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    width: 2.25rem;
+    border-radius: inherit;
+    pointer-events: none;
+    backdrop-filter: blur(3px);
+    mask-image: linear-gradient(to right, transparent, black 55%);
+  }
+
+  .mux-window-tab-item:is(:hover, :focus-within) .mux-window-tab-close {
     opacity: 1;
+    pointer-events: auto;
   }
 
   .mux-window-header-action {

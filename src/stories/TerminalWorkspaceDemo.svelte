@@ -77,21 +77,6 @@
 </div>
 
 <style>
-  :global(body.sb-main-fullscreen:has(.terminal-workspace-demo)) {
-    height: 100dvh;
-    overflow: hidden;
-  }
-
-  :global(body.sb-main-fullscreen #storybook-root:has(.terminal-workspace-demo) > *),
-  :global(body.sb-main-fullscreen:has(#storybook-root .terminal-workspace-demo) #storybook-root) {
-    box-sizing: border-box;
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-    overflow: hidden;
-    padding: 0 !important;
-  }
-
   .terminal-workspace-demo {
     box-sizing: border-box;
     width: 100%;

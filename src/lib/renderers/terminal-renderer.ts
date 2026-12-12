@@ -17,6 +17,8 @@ export type TerminalRenderer = {
    * whose size another client controls; `null` resumes fitting.
    */
   setFixedSize?(size: TerminalRendererSize | null): void;
+  /** Update the font of a mounted renderer while retaining its terminal buffer. */
+  setFont?(family: string, sizePx: number): void;
   /**
    * Marks whether this terminal is the active one. An inactive terminal shows
    * its idle cursor even while it holds keyboard focus, e.g. a mux pane whose

@@ -20,7 +20,7 @@ const iconName = (icon: (typeof MUX_APPS)[number]["icon"]) => ("glyph" in icon ?
 export const AllIcons: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const entries = canvas.getAllByTestId("mux-app-icon-entry");
+    const entries = await canvas.findAllByTestId("mux-app-icon-entry", {}, {timeout:15000});
     const expected = [
       ...MUX_APPS.map((app) => ({ id: app.id, icon: iconName(app.icon) })),
       { id: "executable", icon: iconName(MUX_EXECUTABLE_ICON) },

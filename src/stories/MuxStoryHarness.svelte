@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CatalogWorkspace from "./CatalogWorkspace.svelte";
   import { onDestroy, untrack } from "svelte";
   import {
     createFakeMuxTerminalClient,
@@ -54,7 +55,6 @@
   let sessionId = $state(MUX_STORY_SESSION);
   let windowId = $state(fake.control.snapshot(MUX_STORY_SESSION).windows[0]!.windowId);
   if (selected === "unavailable") fake.control.setAvailable(false);
-  const confirms: string[] = [];
   const reveals: string[] = [];
   const store = new MuxSessionStore(fake.mux);
   const context: MuxRenderContext = {
@@ -62,11 +62,7 @@
     sessions: fake.client,
     createRenderer: createGhosttyRenderer,
     claimMode: () => claimMode,
-    // Stories accept every close; the play function checks what was asked.
-    confirm: async (request) => {
-      confirms.push(request.confirmLabel);
-      return true;
-    },
+    confirmPaneClose: () => true,
     attachSession: async (target) => {
       const view = await store.ensureAttached(target);
       if (playground && view?.windows[0]) {
@@ -89,41 +85,42 @@
   function expose(
     element: HTMLElement & {
       __muxControl?: FakeMuxControl;
-      __muxConfirms?: string[];
       __muxReveals?: string[];
     },
   ) {
     element.__muxControl = fake.control;
-    element.__muxConfirms = confirms;
     element.__muxReveals = reveals;
     return () => {
       delete element.__muxControl;
-      delete element.__muxConfirms;
       delete element.__muxReveals;
     };
   }
 </script>
+<CatalogWorkspace title="Rex">
 
-<main class={["mux-story", { "mux-story--playground": playground }]} data-testid="mux-story" {@attach expose}>
+
+<div class={["mux-story", { "mux-story--playground": playground }]} data-testid="mux-story" {@attach expose}>
   <TerminalMuxWindow
     {context}
     provider={FAKE_MUX_PROVIDER}
     {sessionId}
     {windowId}
   />
-</main>
+</div>
 
+
+</CatalogWorkspace>
 <style>
   .mux-story {
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    height: 560px;
+    height: 100%;
     border: 1px solid var(--ui-workspace-border, #ccc);
   }
 
   .mux-story--playground {
-    height: 100vh;
+    height: 100%;
     border: 0;
   }
 </style>

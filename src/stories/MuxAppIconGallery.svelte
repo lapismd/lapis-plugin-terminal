@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CatalogWorkspace from "./CatalogWorkspace.svelte";
   import MuxAppIcon from "../lib/mux/mux-app-icon.svelte";
   import {
     MUX_APPS,
@@ -33,6 +34,8 @@
     return "glyph" in icon ? `glyph: ${icon.glyph}` : `lucide: ${icon.lucide}`;
   }
 </script>
+<CatalogWorkspace title="Application icons">
+
 
 <div class="gallery" data-testid="mux-app-icon-gallery">
   {#each groups as group (group.kind)}
@@ -77,6 +80,8 @@
   </section>
 </div>
 
+
+</CatalogWorkspace>
 <style>
   .gallery {
     display: grid;

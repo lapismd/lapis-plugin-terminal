@@ -17,6 +17,8 @@ export type MuxRenderContext = {
   sessions: TerminalSessionClient;
   createRenderer: () => Promise<TerminalRenderer>;
   claimMode: () => TerminalMuxClaimSetting;
+  /** When supplied, use an inline second activation to confirm a pane-header close. */
+  confirmPaneClose?: () => boolean;
   /** Ask before closing a pane or window; without it, closing proceeds. */
   confirm?: (request: MuxConfirmRequest) => Promise<boolean>;
   /** Attach another provider session and open its windows (LPT-032). */

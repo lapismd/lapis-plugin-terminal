@@ -19,6 +19,8 @@ export type GhosttyTerminal = {
   ) => EventSubscription;
   focus?: () => void;
   options?: {
+    fontFamily?: string;
+    fontSize?: number;
     theme?: Partial<TerminalHostTheme>;
     cursorBlink?: boolean;
     cursorStyle?: "block" | "underline" | "bar";
@@ -133,6 +135,14 @@ export function wrapGhosttyRenderer(
     },
     resize(cols, rows) {
       if (!disposed && opened) terminal.resize(cols, rows);
+    },
+    setFont(family, sizePx) {
+      if (disposed || !terminal.options) return;
+      terminal.options.fontFamily = family;
+      terminal.options.fontSize = sizePx;
+      if (!opened) return;
+      if (fixed) holdGrid(terminal, fixed);
+      else fit.fit();
     },
     setActive(next) {
       if (paneActive === next) return;

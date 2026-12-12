@@ -2,6 +2,7 @@
   import * as Tooltip from "@lapismd/design-core/shadcn/tooltip";
   import { WorkspaceIcon } from "@lapismd/design-core/workspace/icon";
   import { canFloatPane, containsPane, findWindowOfPane, windowPaneIds } from "./mux-layout";
+  import PaneCloseButton from "./pane-close-button.svelte";
   import { untrack } from "svelte";
   import { attachMuxPaneStream } from "./mux-pane-stream";
   import { resolveMuxApp } from "./app-registry";
@@ -163,7 +164,10 @@
           confirmLabel: label,
         })
       : true;
-    if (!confirmed) return;
+    if (confirmed) closeConfirmed();
+  }
+
+  function closeConfirmed() {
     const window = paneWindow();
     act((client) =>
       lastPane && window
@@ -299,7 +303,13 @@
         {#if canMinimize && !zoomed}
           {@render action("Minimize pane", "minus", minimize)}
         {/if}
-        {@render action(lastPane ? "Close window" : "Close pane", "x", () => void close())}
+        {#if context.confirmPaneClose}
+          {#key sessionId + "/" + paneId + "/" + lastPane}
+            <PaneCloseButton confirm={context.confirmPaneClose()} {lastPane} onclose={closeConfirmed} />
+          {/key}
+        {:else}
+          {@render action(lastPane ? "Close window" : "Close pane", "x", () => void close())}
+        {/if}
       </div>
     {/if}
     {#if foreign && !placeholder && !error}
@@ -423,7 +433,8 @@
     gap: 0.375rem;
     min-width: 0;
     height: 2.25rem;
-    padding: 0 0.375rem 0 0.875rem;
+    padding-block: 0;
+    padding-inline: calc(0.875rem + var(--mux-header-start-space, 0px)) calc(0.375rem + var(--mux-header-end-space, 0px));
     font-size: 0.8125rem;
     color: var(--ui-workspace-muted-foreground, currentColor);
     user-select: none;
