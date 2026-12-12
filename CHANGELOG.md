@@ -1,5 +1,23 @@
 # @lapis-notes/lapis-plugin-terminal
 
+## 0.10.0
+
+### Minor Changes
+
+- 5e75b41: Move Rex tabs within a session or transfer running tabs to another session on compatible hosts.
+- 3555156: Share the Rex workspace layout, command palette, activity list and appearance settings across the Terminal and Rex plugins. Terminal tabs now use the Rex tab strip and pane styling. Both plugins can change the terminal font, cursor shape and blinking in place.
+  
+  Terminal and Rex now keep their tabs inside one Lapis view by default. Enable “Open terminal tabs as Lapis tabs” to open separate workspace tabs.
+  
+  The plugin that owns Rex contributes the lapis-rex agent skill. Use the palette to switch between tabs and sessions or close the active tab.
+- 1d3d83b: Support Lapis Server’s Notes API 0.13 host while retaining Desktop compatibility.
+
+### Patch Changes
+
+- 897ab66: Show tab move commands according to the connected Rex Server revision.
+- e025e43: Keep a Terminal's start request out of saved leaf state, so disabling and re-enabling the plugin shows Start instead of launching a shell (LPT-045).
+- e29972a: Show current shortcuts and preview changes in the Terminal and Rex command palettes. Preserve Ctrl in recorded shortcuts and keep the save, cancel and remove actions visible.
+
 ## 0.9.0
 
 ### Minor Changes
