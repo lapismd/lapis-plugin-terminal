@@ -144,4 +144,5 @@ npm, runtime and manifest versions must match.
 
 Release 0.6.1 draws a pane another client sizes at the grid that client imposes
 (LPT-027) and makes claim-on-focus the default Rex pane control (LPT-030).
+Release 0.6.2 disables the float toggle on a window's only tiled pane (LPT-031).
 npm, runtime and manifest versions must match.
