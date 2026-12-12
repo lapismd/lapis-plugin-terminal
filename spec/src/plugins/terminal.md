@@ -57,10 +57,14 @@ features through `TerminalMuxPlugin` ([Rex in other hosts](terminal-rex-embeddin
 Native hosted consumers inject the public `TerminalSessionClient` through the
 existing `TerminalPlugin` constructor. The plugin keeps Ghostty, views and
 settings; authenticated transport, admitted cwd policy and PTY process lifetime
-remain host-owned. Peer ranges retain the qualified API 0.2 and Design Core
-0.12 contracts while admitting the published API 0.4/0.6 and Design Core 0.13
-host cohorts. Release validation builds against API 0.6.5 and Design Core
-0.13.4 before the exact tagged package is published to npm with provenance.
+remain host-owned. Peer ranges retain the qualified API 0.2/0.4/0.6 and Design
+Core 0.12/0.13 contracts while admitting the published API 0.10/0.11/0.12 and
+Design Core 0.14/0.15/0.16 host cohorts: Lapis Desktop (API 0.10, Design Core
+0.14) and Lapis Server (API 0.12, Design Core 0.16). Release validation builds
+against API 0.12.0, UI 0.2.11 and Design Core 0.16.0 before the exact tagged
+package is published to npm with provenance; each host proves its own cohort in
+its consumer acceptance. A cohort is admitted only once a host consumes it, so
+Design Core 0.17 stays outside the range until a consumer validates it.
 
 ## Leaf-owned creation
 
