@@ -133,6 +133,6 @@ Restore tests cover both legacy start keys and newly opened tabs: an explicit st
 
 Window move qualification exercises the capability reported at status, attach and refresh, the last-window transfer through the workspace coordinator, and palette reordering and transfer in the standalone Rex story.
 
-Palette keybinding changes carry a patch changeset and are qualified in both the Terminal and standalone Rex workspace stories.
+Palette keybinding changes carry a patch changeset and are qualified in both the Terminal and standalone Rex workspace stories, including hotkey field layout and label contrast.
 
 The 0.10.0 release qualifies explicit launch and negotiated window moves with the shared workspace and shortcut editor before tagging the versioned package.

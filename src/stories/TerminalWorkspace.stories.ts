@@ -166,7 +166,7 @@ export const ShortcutRegistration: Story = {
     const input = await ui.findByRole("combobox", { name: /Search commands/ });
     await userEvent.type(input, "Show Activity");
     await userEvent.keyboard(`{${mod}>}{Enter}{/${mod}}`);
-    const recorder = await ui.findByRole("button", { name: /Press a shortcut/ });
+    const recorder = await ui.findByRole("button", { name: /Press hotkey/ });
     expect(recorder).toHaveFocus();
     await userEvent.keyboard(`{${mod}>}{Shift>}Y{/Shift}{/${mod}}`);
     expect(recorder).toHaveTextContent("Y");
@@ -196,6 +196,29 @@ export const ShortcutRegistration: Story = {
   },
 };
 
+// Disabled buttons are skipped by axe. Measure the label and fill after the
+// button opacity is composited over the actual dialog in each theme.
+function bindingLabelContrast(button: HTMLElement, dialog: HTMLElement) {
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  const style = getComputedStyle(button);
+  function luminance(paint: string) {
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = getComputedStyle(dialog).backgroundColor;
+    ctx.fillRect(0, 0, 1, 1);
+    ctx.globalAlpha = Number(style.opacity);
+    ctx.fillStyle = paint;
+    ctx.fillRect(0, 0, 1, 1);
+    const channels = Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3).map((channel) => {
+      const value = channel / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return channels[0]! * 0.2126 + channels[1]! * 0.7152 + channels[2]! * 0.0722;
+  }
+  const text = luminance(style.color);
+  const fill = luminance(style.backgroundColor);
+  return (Math.max(text, fill) + 0.05) / (Math.min(text, fill) + 0.05);
+}
+
 async function checkKeybindingEditor(canvasElement: HTMLElement, pluginId: string) {
   const ui = within(canvasElement);
   const trigger = await ui.findByRole("button", { name: "Command Palette" }, { timeout: 15000 });
@@ -206,12 +229,17 @@ async function checkKeybindingEditor(canvasElement: HTMLElement, pluginId: strin
     const search = await ui.findByRole("combobox", { name: /Search commands/ });
     await userEvent.type(search, "Decrease Font Size");
     await userEvent.keyboard(mac ? "{Meta>}{Enter}{/Meta}" : "{Control>}{Enter}{/Control}");
-    return ui.findByRole("button", { name: /Press a shortcut/ });
+    return ui.findByRole("button", { name: /Press hotkey/ });
   };
   await userEvent.click(trigger);
   const recorder = await openEditor();
   const dialog = ui.getByRole("dialog");
   const remove = ui.getByRole("button", { name: "Remove binding" });
+  const field = ui.getByRole("group", { name: "Decrease Font Size" });
+  expect(within(field).getByText("Decrease Font Size")).toBeVisible();
+  expect(field).toContainElement(recorder);
+  expect(recorder).toHaveTextContent("Press hotkey");
+  expect(bindingLabelContrast(recorder, dialog)).toBeGreaterThanOrEqual(4.5);
   const bounds = dialog.getBoundingClientRect();
   for (const control of within(dialog).getAllByRole("button")) {
     const rect = control.getBoundingClientRect();
@@ -223,11 +251,15 @@ async function checkKeybindingEditor(canvasElement: HTMLElement, pluginId: strin
   expect(remove.textContent?.trim()).toBe("");
   expect(ui.getByText("Decrease Font Size", { exact: true })).toBeVisible();
   expect(ui.getByText("None", { exact: true })).toBeVisible();
-  expect(ui.getByRole("button", { name: "Save binding" })).toBeDisabled();
+  const save = ui.getByRole("button", { name: "Save binding" });
+  expect(save).toBeDisabled();
+  expect(bindingLabelContrast(save, dialog)).toBeGreaterThanOrEqual(4.5);
   expect(recorder).toHaveFocus();
   await userEvent.keyboard("{Control>}{Shift>}Y{/Shift}{/Control}");
   const label = mac ? "Ctrl+⇧Y" : "Ctrl+Shift+Y";
   expect(recorder).toHaveTextContent(label);
+  expect(save).toBeEnabled();
+  expect(bindingLabelContrast(save, dialog)).toBeGreaterThanOrEqual(4.5);
   expect(app.commands.isHotkeyCustomized(id)).toBe(false);
   await userEvent.click(ui.getByRole("button", { name: "Cancel" }));
   expect(app.commands.isHotkeyCustomized(id)).toBe(false);
@@ -257,6 +289,10 @@ async function checkKeybindingEditor(canvasElement: HTMLElement, pluginId: strin
 export const TerminalKeybindingEditor: Story = {
   args: { surface: "terminal" },
   play: ({ canvasElement }) => checkKeybindingEditor(canvasElement, "terminal"),
+};
+export const DarkKeybindingEditor: Story = {
+  ...TerminalKeybindingEditor,
+  globals: { colorMode: "dark" },
 };
 export const RexKeybindingEditor: Story = {
   args: { surface: undefined, mode: "standalone-rex" },

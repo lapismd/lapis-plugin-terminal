@@ -16,7 +16,7 @@
 
 - 897ab66: Show tab move commands according to the connected Rex Server revision.
 - e025e43: Keep a Terminal's start request out of saved leaf state, so disabling and re-enabling the plugin shows Start instead of launching a shell (LPT-045).
-- e29972a: Show current shortcuts and preview changes in the Terminal and Rex command palettes. Preserve Ctrl in recorded shortcuts and keep the save, cancel and remove actions visible.
+- e29972a: Show current shortcuts and preview changes in the Terminal and Rex command palettes. Pair the selected command with a Press hotkey control and keep Save binding legible in light and dark themes. Preserve Ctrl in recorded shortcuts and keep the save, cancel and remove actions visible.
 
 ## 0.9.0
 
