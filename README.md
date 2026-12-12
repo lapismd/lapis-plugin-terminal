@@ -122,8 +122,10 @@ same Terminal and Rex surfaces with in-memory App and session services. Its
 workspace, host and pane scenarios support interaction and accessibility checks
 without starting a real shell.
 
-The Specification entry in the sidebar embeds the rendered canonical mdBook.
-The same book is available directly at
+The Specification section in the sidebar renders every canonical chapter as a
+native Storybook Docs page, including requirement tables and an on-page contents
+rail.
+The rendered mdBook is also available directly at
 [the specification site](https://lapismd.github.io/lapis-plugin-terminal/spec/).
 
 For local development, use Node 24, the pinned pnpm version from package.json,
@@ -133,6 +135,8 @@ mdBook 0.5.4 and Chromium installed through Playwright.
     pnpm exec playwright install chromium
     pnpm storybook
 
+The catalog uses the Docs, accessibility, Svelte CSF, themes and Vitest addons used by the Docs plugin catalog.
+
 The catalog defaults to port 6047. Both the local catalog command and the static
 build render the specification before starting Storybook.
 
@@ -140,7 +144,9 @@ build render the specification before starting Storybook.
     pnpm check:pages
 
 The build produces storybook-static, including the book under spec/. Pull
-requests verify the complete artifact. After merge, the Pages workflow builds
+requests verify the complete artifact and run the interaction and accessibility
+checks. Main requires the Verify source and package check and resolved review
+conversations, including for administrators. After merge, the Pages workflow builds
 and deploys Storybook and the specification together.
 
 ## Development and validation
