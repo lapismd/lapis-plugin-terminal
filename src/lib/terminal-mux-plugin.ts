@@ -1,7 +1,9 @@
+import { contributeRexSkill } from "./mux/rex-skill";
 import { TerminalInterface } from "./interface/terminal-interface";
 import {
   Plugin,
   type App,
+  type PackagedSkill,
   type PluginManifest,
   type WorkspaceLeaf,
 } from "@lapis-notes/api";
@@ -68,6 +70,7 @@ type StoredRexSettings = Pick<
  * load it beside `TerminalPlugin`: `terminal-mux` has one owner (LPT-043).
  */
 export class TerminalMuxPlugin extends Plugin implements TerminalMuxPluginHost {
+  readonly packagedAgentSkills: PackagedSkill[] = [];
   readonly terminalUI = new TerminalInterface(this);
   #appearance?: TerminalAppearanceOptions;
   #sessions: TerminalSessionClient;
@@ -177,6 +180,7 @@ export class TerminalMuxPlugin extends Plugin implements TerminalMuxPluginHost {
       { kind: "internal" },
     );
     registerMuxCommands(this);
+    contributeRexSkill(this, this.packagedAgentSkills);
   }
 
   async onunload(): Promise<void> { await this.terminalUI.drain(); }

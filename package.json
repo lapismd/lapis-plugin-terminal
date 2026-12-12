@@ -20,7 +20,7 @@
     "check:types": "tsc -p tsconfig.node.json --noEmit",
     "test": "vitest run --project unit --passWithNoTests && pnpm test:browser",
     "publint": "publint",
-    "prepack": "svelte-package --tsconfig ./tsconfig.pack.json && node scripts/bundle-ghostty.mjs && publint",
+    "prepack": "node scripts/bundle-rex-skill.mjs && svelte-package --tsconfig ./tsconfig.pack.json && node scripts/bundle-ghostty.mjs && publint",
     "spec:build": "node scripts/dependency-automation/spec-policy.mjs build",
     "spec:check": "pnpm check:dependency-intake && node scripts/dependency-automation/spec-policy.mjs check && pnpm check:app-ownership",
     "spec:first": "node scripts/dependency-automation/spec-policy.mjs first",
@@ -42,6 +42,7 @@
   "files": [
     "dist",
     "manifest.json",
+    "skills",
     "!dist/**/*.test.*",
     "!dist/**/*.spec.*",
     "!dist/**/*.stories.*"

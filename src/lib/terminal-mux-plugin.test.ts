@@ -168,6 +168,7 @@ async function boot(
 }
 
 const appearanceCommands = ["command-palette", "change-session", "rename-session", "rename-tab",
+  "previous-tab", "next-tab", "previous-session", "next-session", "close-tab",
   "remote-host", "new-session", "new-tab", "show-activity", "change-cursor", "change-font", "increase-font",
   "decrease-font", "reset-font", "tabs-above", "tabs-below", "tabs-left", "tabs-right",
   "group-activity-session", "group-activity-status", "plugin-settings"];

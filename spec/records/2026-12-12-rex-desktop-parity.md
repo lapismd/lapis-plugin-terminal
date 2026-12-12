@@ -28,8 +28,8 @@ Checked the running macOS Rex app’s tab context menu, File and Window menus, a
 
 | Desktop commands | Current Rex plugin coverage | Porting work |
 | --- | --- | --- |
-| New Tab, Rename Tab, Close Tab | New and Rename appear in the inline palette. Close is available on the tab and through the registered Rex close-window command. | Add Close to the inline palette and expose Rename and Close on a tab context menu. Honor the configured close confirmation. |
-| Show Previous Tab, Show Next Tab, Previous Session, Next Session | Tabs and sessions are directly selectable. | Add relative navigation through the existing reveal and attach operations. |
+| New Tab, Rename Tab, Close Tab | New, Rename and Close appear in the inline palette. Close uses the tab confirmation switch. | A tab context menu remains a follow-up. |
+| Show Previous Tab, Show Next Tab, Previous Session, Next Session | The palette and registered commands navigate tabs in strip order and Rex sessions in provider order on the current host. | Available. |
 | Move Tab Left / Right, Move Tab Backward / Forward, Move Tab to Session…, Move Tab to Previous / Next Session | The desktop context menu and palette cover reordering and transfers. The mux client exposes create, rename and close but has no window move operation. | Add a provider-owned move operation through rex-client, terminal-host and the host adapters. The native CLI supports an index or before/after anchor and a destination session. Preserve pane identity and reconcile both session views before revealing the moved tab. |
 | Move Tab to New Window | Desktop opens an application window. | Requires a window destination supplied by the Lapis host and a policy for the web host. |
 | Mute Tab, Mark as Unread, Undo Close | The plugin has program status indicators. It has no tab notification mute/read state or close history. | Define how mute/read follows a provider tab and where closed tabs can be recovered with their terminal state. |
@@ -45,3 +45,5 @@ Normal Terminal now retains a session owner and renderer for each inner tab with
 ## Terminal text size and closing tabs
 
 The running Rex app reported a 142 × 50 grid with 14 × 28 physical pixels per cell on a 2× display. AppKit measured a 12-point Menlo character at 7.22 logical pixels wide. At 100% browser zoom, the plugin’s 12-point setting requested 16-pixel Menlo and measured 9.63 CSS pixels per character. Both plugin views now pass the logical size directly to Ghostty. At default zoom their canvas measured the same 7.22-pixel Menlo character advance as AppKit. The web renderer rounds up to an 8 × 14 logical-pixel cell, while Rex Desktop uses 7 × 14. Top and bottom tabs use the pane’s inline confirmation treatment. Each plugin exposes separate confirmation switches for tabs and panes.
+
+The final wiring check exercised Activity and palette search against two live normal-terminal tabs in the same leaf. The app-backed standalone Rex story discovers the contributed lapis-rex skill and installs its SKILL.md through the Lapis skill-management API. Desktop main still uses its built-in normal Terminal. The packed plugin was also exercised on Desktop’s separate shared-plugin integration branch.

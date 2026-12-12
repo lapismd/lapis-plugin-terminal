@@ -1,8 +1,10 @@
+import { contributeRexSkill } from "./mux/rex-skill";
 import { TerminalInterface } from "./interface/terminal-interface";
 import { TerminalActivation } from "./terminal-activation";
 import {
   Plugin,
   type App,
+  type PackagedSkill,
   type PluginManifest,
   WorkspaceLeaf,
 } from "@lapis-notes/api";
@@ -53,6 +55,7 @@ const MANIFEST: PluginManifest = {
 export const TERMINAL_PLUGIN_VERSION = MANIFEST.version;
 
 export class TerminalPlugin extends Plugin implements TerminalMuxPluginHost {
+  readonly packagedAgentSkills: PackagedSkill[] = [];
   readonly terminalUI = new TerminalInterface(this);
   #appearance?: TerminalAppearanceOptions;
   #sessions: TerminalSessionClient;
@@ -174,6 +177,7 @@ export class TerminalPlugin extends Plugin implements TerminalMuxPluginHost {
         { kind: "internal" },
       );
       registerMuxCommands(this);
+      contributeRexSkill(this, this.packagedAgentSkills);
     }
     this.register(() => this.#workspaces.dispose());
     this.addRibbonIcon("square-terminal", "Open Terminal", () => {

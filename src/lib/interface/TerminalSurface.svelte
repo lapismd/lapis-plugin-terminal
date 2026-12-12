@@ -8,6 +8,7 @@
     | "activity"
     | "binding"
     | "rename-tab"
+    | "close-tab"
     | "rename-session"
     | null;
 </script>
@@ -230,6 +231,7 @@
     if (commandOpen && !initialHeight) {
       initialHeight = surface?.querySelector<HTMLElement>(".command-dialog")?.offsetHeight ?? 0;
     }
+    if (next !== "close-tab") pendingClose = null;
     if (!panel)
       previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (next === "page") {
@@ -242,6 +244,7 @@
   }
   async function close(focusPane = false) {
     panel = null;
+    pendingClose = null;
     await tick();
     const input = surface?.querySelector<HTMLElement>(
       plain ? ".plain-shell:not([hidden]) textarea" : "[data-focused=true] textarea",
@@ -266,7 +269,11 @@
   }
   async function selectTab(s: string, id: string, pane?: string, target?: MuxTarget) {
     await close();
-    if (!context || plain) return;
+    if (plain) {
+      shells.find((tab) => tab.id === id)?.select();
+      return;
+    }
+    if (!context) return;
     const workspace = target?.workspace ?? plugin.muxFor(hostId);
     if (!workspace.available) return;
     if (pane) await workspace.mux?.focusPane({ sessionId: s, paneId: pane });
@@ -289,9 +296,41 @@
       sectionId: REX_HOSTS_SECTION_ID,
     });
   }
+  let pendingClose = $state<(() => Promise<void> | void) | null>(null);
+  function currentTabClose() {
+    if (plain) return shells.find((tab) => tab.selected)?.close;
+    const store = context?.store;
+    const request = { sessionId: session, windowId };
+    if (store && view?.windows.some((tab) => tab.windowId === windowId))
+      return async () => { await store.command(request.sessionId, (client) => client.closeWindow(request)); };
+  }
+  async function navigateTab(offset: number) {
+    const tabs = plain ? shells : view?.windows.map((tab) => ({
+      selected: tab.windowId === windowId,
+      select: () => context?.revealWindow?.(session, tab.windowId),
+    }));
+    if (!tabs?.length) return;
+    const index = tabs.findIndex((tab) => tab.selected);
+    if (index < 0) return;
+    const next = tabs[(index + offset + tabs.length) % tabs.length]!;
+    await close();
+    await next.select();
+  }
+  async function navigateSession(offset: number) {
+    if (!context) return;
+    const sessions = await context.store.client.listSessions();
+    const index = sessions.findIndex((entry) => entry.sessionId === session);
+    if (index < 0) return;
+    const next = sessions[(index + offset + sessions.length) % sessions.length]!;
+    await close();
+    if (next.sessionId !== session) await context.attachSession?.(next.sessionId);
+  }
   function enabled(id: string) {
     const cmd = interfaceCommands.find((item) => item.id === id);
     if (!cmd || (cmd.rex && (plain || offline || !view))) return false;
+    if (id === "close-tab") return (plain || !offline) && !!currentTabClose();
+    if (id === "previous-tab" || id === "next-tab")
+      return plain ? shells.length > 1 : !offline && (view?.windows.length ?? 0) > 1;
     if (id === "new-tab" && !plain && offline) return false;
     if (id === "rename-tab") return !!context?.store.client.renameWindow;
     if (id === "rename-session") return !!context?.store.client.renameSession;
@@ -323,6 +362,27 @@
         await close();
         await context?.createSession?.();
         break;
+      case "previous-tab":
+      case "next-tab":
+        await navigateTab(id === "next-tab" ? 1 : -1);
+        break;
+      case "previous-session":
+      case "next-session":
+        await navigateSession(id === "next-session" ? 1 : -1);
+        break;
+      case "close-tab": {
+        if (panel === "close-tab") break;
+        const action = currentTabClose();
+        if (!action) break;
+        if (prefs.values.confirmTabClose) {
+          pendingClose = action;
+          open("close-tab");
+        } else {
+          await close();
+          await action();
+        }
+        break;
+      }
       case "new-tab":
         await close();
         if (plainPanel) {
@@ -390,6 +450,15 @@
         },
       }));
     }
+    if (panel === "close-tab") return [{
+      id: "confirm-close-tab",
+      label: "Confirm Close Tab",
+      action: () => {
+        const action = pendingClose;
+        pendingClose = null;
+        void close().then(() => action?.()).catch(report);
+      },
+    }];
     const sessions = listedSessions.map(({ target, session: item }) => ({
       id: JSON.stringify(["session", target.hostId, item.sessionId]),
       searchOnly: panel !== "sessions",
@@ -404,7 +473,12 @@
     }));
     if (panel === "sessions") return sessions;
     const windows = plain
-      ? []
+      ? shells.map((tab) => ({
+          id: JSON.stringify(["shell", tab.id]),
+          label: tab.label,
+          searchOnly: true,
+          action: () => void selectTab("", tab.id).catch(report),
+        }))
       : activityTargets.flatMap((target) =>
           Object.values(target.workspace.store()?.views ?? {}).flatMap((v) =>
             v.windows.map((w) => ({
@@ -426,7 +500,7 @@
         next: a.next,
         action: () => execute(a.id),
       }));
-    return plain ? commands : [...commands, ...sessions, ...windows];
+    return [...commands, ...sessions, ...windows];
   });
   function startBinding(id: string) {
     if (!interfaceCommands.some((a) => a.id === id)) return;
@@ -471,6 +545,7 @@
         panel === "fonts" ||
         panel === "cursor" ||
         panel === "sessions" ||
+        panel === "close-tab" ||
         panel === "rename-tab" ||
         panel === "rename-session"
       )
@@ -599,7 +674,7 @@
         {#if sidebarActivity}<Activity
             targets={activityTargets}
             {prefs}
-            {plain}
+            shells={plain ? shells : undefined}
             {offline}
             choose={(...args) => void selectTab(...args).catch(report)}
             sidebar
@@ -756,7 +831,7 @@
           <Activity
             targets={activityTargets}
             {prefs}
-            {plain}
+            shells={plain ? shells : undefined}
             {offline}
             choose={(...args) => void selectTab(...args).catch(report)}
             filter={activityQuery}
@@ -832,7 +907,7 @@
                     : panel === "sessions"
                       ? "Select Session…"
                       : "Search commands…"}
-                contextLabel={panel === "cursor"
+                contextLabel={panel === "close-tab" ? "Close Tab" : panel === "cursor"
                   ? "Cursor Style"
                   : panel === "fonts"
                     ? "Terminal Font"

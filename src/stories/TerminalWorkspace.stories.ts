@@ -1,5 +1,7 @@
+import type { App } from "@lapis-notes/api";
 import type { Meta, StoryObj } from "@storybook/svelte-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
+import rexGuide from "../../skills/lapis-rex/SKILL.md?raw";
 import { placements } from "../lib/interface/terminal-preferences.svelte";
 import TerminalWorkspaceDemo from "./TerminalWorkspaceDemo.svelte";
 
@@ -53,6 +55,16 @@ export const Rex: Story = {
     expect(
       within(active).getByTestId("pane-icons").querySelectorAll("[data-program]"),
     ).toHaveLength(2);
+    const openAction = async (name: string) => {
+      await userEvent.click(ui.getByRole("button", { name: "Command Palette" }));
+      await userEvent.click(await ui.findByRole("option", { name, exact: true }));
+    };
+    await openAction("Show Next Tab");
+    expect(await ui.findByRole("tab", { name: /Code review/, selected: true })).toBeVisible();
+    await openAction("Close Tab");
+    expect(canvasElement.querySelectorAll(".mux-window-tab-label")).toHaveLength(4);
+    await userEvent.click(await ui.findByRole("option", { name: "Confirm Close Tab" }));
+    await waitFor(() => expect(ui.queryByRole("tab", { name: /Code review/ })).toBeNull());
   },
 };
 export const NormalTerminal: Story = {
@@ -91,7 +103,17 @@ export const NormalTerminal: Story = {
       workspaceTabCount,
     );
     const terminal = within(ui.getByRole("region", { name: "Terminal workspace" }));
-    await userEvent.click(terminal.getByRole("tab", { name: "Terminal 1" }));
+    await userEvent.click(button);
+    const activity = within(await ui.findByRole("region", { name: "Program activity" }));
+    expect(activity.getAllByRole("button")).toHaveLength(2);
+    await userEvent.click(activity.getByRole("button", { name: /Terminal 1/ }));
+    expect(await tabs.findByText("Terminal 1", { exact: true })).toBeVisible();
+    await userEvent.click(terminal.getByRole("button", { name: "Command Palette" }));
+    await userEvent.type(await ui.findByRole("combobox", { name: /Search commands/ }), "Terminal 2");
+    await userEvent.click(await ui.findByRole("option", { name: "Terminal 2" }));
+    expect(await tabs.findByText("Terminal 2", { exact: true })).toBeVisible();
+    await userEvent.click(terminal.getByRole("button", { name: "Command Palette" }));
+    await userEvent.click(await ui.findByRole("option", { name: "Show Previous Tab" }));
     expect(await tabs.findByText("Terminal 1", { exact: true })).toBeVisible();
     await userEvent.click(terminal.getByRole("button", { name: "Command Palette" }));
     await userEvent.click(await ui.findByRole("option", { name: /Open Plugin Settings/ }));
@@ -677,30 +699,22 @@ export const StandaloneRex: Story = {
     const visible = () =>
       canvas.getAllByTestId("mux-pane").filter((pane) => pane.getClientRects().length > 0);
     await waitFor(() => expect(visible()).toHaveLength(3), { timeout: 15_000 });
-    const app = (
-      canvasElement.querySelector("[data-testid=terminal-workspace-demo]") as
-        | (HTMLElement & {
-            __lapisApp?: {
-              commands: {
-                getCommand(id: string): unknown;
-                isCommandAvailable(id: string): boolean;
-              };
-              workspace: {
-                getLeavesOfType(type: string): unknown[];
-                viewCreator(type: string): unknown;
-              };
-            };
-          })
-        | null
-    )?.__lapisApp;
-    expect(app).toBeTruthy();
-    expect(app!.commands.isCommandAvailable("rex:rex-attach-session")).toBe(true);
-    expect(app!.commands.getCommand("rex:rex-split-right")).toBeTruthy();
-    expect(app!.commands.getCommand("terminal:open-terminal")).toBeFalsy();
-    expect(app!.commands.getCommand("terminal:new")).toBeFalsy();
-    expect(app!.workspace.viewCreator("terminal")).toBeFalsy();
-    expect(app!.workspace.getLeavesOfType("terminal")).toHaveLength(0);
-    expect(app!.workspace.getLeavesOfType("terminal-mux").length).toBeGreaterThan(0);
+    const app = canvas.getByTestId("terminal-workspace-demo") as HTMLElement & { __lapisApp: App };
+    const skillApp = app.__lapisApp;
+    const sources = skillApp.agentSkills.list().filter((entry) => entry.skill?.name === "lapis-rex");
+    expect(sources).toHaveLength(1);
+    expect(sources[0]?.ownerPluginId).toBe("rex");
+    const installed = await skillApp.skillManagement.manage("install", "lapis-rex");
+    expect(installed).toEqual([expect.objectContaining({ source: "rex", status: "installed" })]);
+    const guide = await skillApp.vault.adapter.read(".agents/skills/lapis-rex/SKILL.md");
+    expect(guide).toBe(rexGuide);
+    expect(skillApp.commands.isCommandAvailable("rex:rex-attach-session")).toBe(true);
+    expect(skillApp.commands.getCommand("rex:rex-split-right")).toBeTruthy();
+    expect(skillApp.commands.getCommand("terminal:open-terminal")).toBeFalsy();
+    expect(skillApp.commands.getCommand("terminal:new")).toBeFalsy();
+    expect(skillApp.workspace.viewCreator("terminal")).toBeFalsy();
+    expect(skillApp.workspace.getLeavesOfType("terminal")).toHaveLength(0);
+    expect(skillApp.workspace.getLeavesOfType("terminal-mux").length).toBeGreaterThan(0);
     await userEvent.click(canvas.getByRole("button", { name: "Command Palette" }));
     await userEvent.click(await canvas.findByRole("option", { name: "Change Cursor Style" }));
     await userEvent.click(await canvas.findByRole("option", { name: "Underline" }));
@@ -714,5 +728,6 @@ export const StandaloneRex: Story = {
     expect(blink).not.toBeChecked();
     await userEvent.click(body.getByRole("button", { name: "Close settings" }));
     expect(canvas.queryByRole("button", { name: "Open Terminal" })).toBeNull();
+
   },
 };

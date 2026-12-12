@@ -9,7 +9,7 @@
   let {
     targets,
     prefs,
-    plain,
+    shells,
     offline,
     choose,
     sidebar = false,
@@ -21,7 +21,7 @@
     includesHost: (id: string | null) => boolean;
     targets: MuxTarget[];
     prefs: TerminalPreferences;
-    plain: boolean;
+    shells?: { id: string; label: string }[];
     offline: boolean;
     choose: (session: string, windowId: string, pane: string, target?: MuxTarget) => void;
   } = $props();
@@ -48,23 +48,21 @@
     return Math.floor(minutes / 1440) + "d";
   }
   let rows = $derived.by(() => {
-    if (plain)
-      return [
-        {
-          session: "plain",
-          windowId: "",
-          pane: "",
-          name: "Shell",
-          host: "Terminal",
-          target: undefined,
-          available: !offline,
-          tab: "Terminal",
-          sessionLabel: "Terminal",
-          updated: undefined,
-          activity: terminalActivity(null),
-          icon: resolveMuxApp({ version: 1, title: "zsh" }).icon,
-        },
-      ];
+    if (shells)
+      return shells.map((shell) => ({
+        session: shell.id,
+        windowId: shell.id,
+        pane: "",
+        name: "Shell",
+        host: "Terminal",
+        target: undefined,
+        available: !offline,
+        tab: shell.label,
+        sessionLabel: shell.label,
+        updated: undefined,
+        activity: terminalActivity(null),
+        icon: resolveMuxApp(null).icon,
+      }));
     return targets
       .flatMap((target) => {
         const store = target.workspace.store();
@@ -105,7 +103,7 @@
       .filter(
         (row) =>
           includesHost(row.target?.hostId ?? null) &&
-          (plain || row.activity.state !== "unknown") &&
+          (shells !== undefined || row.activity.state !== "unknown") &&
           (prefs.values.idle || row.activity.state !== "idle") &&
           [row.host, row.tab, row.name, row.sessionLabel].some((name) =>
             name.toLowerCase().includes(filter.trim().toLowerCase()),
