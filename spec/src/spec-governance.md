@@ -114,7 +114,10 @@ changeset into CHANGELOG.md.
 The 0.8.0 minor release uses the same immutable v-tag workflow after source and
 packaged-runtime qualification. It adds `TerminalMuxPlugin` and the command
 transport client (LPT-042 to LPT-044) without changing any published peer
-range, and its release commit consumes the minor changeset into CHANGELOG.md. The
-source intake verifier rejects public peer contract changes, so widening the
-API and Design Core peers for new host cohorts needs a reviewed intake policy
-change before the manifest can change.
+range, and its release commit consumes the minor changeset into CHANGELOG.md.
+
+The 0.9.0 minor release uses the same immutable v-tag workflow after source and
+packaged-runtime qualification. It adds host launch control, reconnect and the
+command terminal client (LPT-045 to LPT-048), and it appends the API 0.10 to
+0.12 and Design Core 0.14 to 0.16 cohorts through the authored widen-only peer
+path. Its release commit consumes both minor changesets into CHANGELOG.md.

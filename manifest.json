@@ -1,7 +1,7 @@
 {
   "id": "terminal",
   "name": "Terminal",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "minAppVersion": "0.0.1",
   "description": "Interactive shell sessions in the workspace bottom panel.",
   "author": "Lapis Notes",

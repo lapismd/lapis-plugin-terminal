@@ -1,5 +1,18 @@
 # @lapis-notes/lapis-plugin-terminal
 
+## 0.9.0
+
+### Minor Changes
+
+- 846cda3: Hosts can now control when plain terminals start shells and reconnect to retained ones, so one Terminal plugin serves both the hosted server and Lapis Desktop.
+  
+  - `TerminalSessionClient.launch: "explicit"`: restored, remounted or seeded views show a "No running shell" Start action instead of starting a shell, and no default leaf is seeded (LPT-045). The default `"auto"` is unchanged.
+  - `TerminalSessionClient.attach(sessionId)`: re-follows a retained session and replays its output after the renderer restarts, instead of the `resize` probe (LPT-046).
+  - `createCommandTerminalClient(transport, options)`: a plain-session client over a command transport with ordered writes, cursor-resumed output, an admission fence, `suspend()` for guarded reloads, `closeAll()` and multiplexer stream routing (LPT-047).
+  - A restored session is bound only after it reconnects, so fit-time resizes no longer close a tab whose session is gone before LPT-017 can replace it.
+  - `createHostTerminalSessionClient` and its `desktop_terminal_session_*` bridge are deprecated and will be removed in the next major release (LPT-048).
+- e4f4f5a: Admit the current host cohorts: `@lapis-notes/api` 0.10, 0.11 and 0.12 and `@lapismd/design-core` 0.14, 0.15 and 0.16, alongside the existing API 0.2/0.4/0.6 and Design Core 0.12/0.13 ranges. Lapis Desktop and Lapis Server no longer install the plugin with unmet peers. The package is validated against Server's cohort (API 0.12.0, UI 0.2.11, Design Core 0.16.0); Desktop proves its API 0.10 / Design Core 0.14 cohort in its own acceptance, and Design Core 0.17 waits for a validating consumer.
+
 ## 0.8.0
 
 ### Minor Changes
