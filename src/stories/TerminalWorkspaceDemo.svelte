@@ -10,6 +10,7 @@
     type TerminalWorkspaceDemoMode,
   } from "./create-terminal-workspace-demo";
 
+  import { TerminalView } from "../lib/terminal-view";
   import { TerminalPlugin } from "../lib/terminal-plugin";
   import { FAKE_MUX_PROVIDER } from "../lib/mux/fake-mux-client";
   import { MUX_STORY_SESSION, type MuxStoryScenario } from "./mux-story-scenarios";
@@ -104,7 +105,8 @@
               await owner.mux.revealWindow("review", first.windowId);
             } else {
               const leaf = boot.app.workspace.getLeaf("tab");
-              await leaf.setViewState({ type: "terminal", state: { start: true }, active: true });
+              await leaf.setViewState({ type: "terminal", state: {}, active: true });
+              if (leaf.view instanceof TerminalView) leaf.view.requestStart();
               await boot.app.workspace.revealLeaf(leaf);
             }
             if (options.offline) boot.control.setAvailable(false);
