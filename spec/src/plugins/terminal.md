@@ -13,6 +13,8 @@ features through `TerminalMuxPlugin` ([Rex in other hosts](terminal-rex-embeddin
 
 Stable package publication follows Changesets version preparation: successful main CI creates the immutable version tag when no changesets remain and npm does not yet contain that version. The protected tag workflow retains source, package, installation and provenance qualification.
 
+Armed tab and pane close controls keep a white foreground on their destructive red background, including hover and focus, in both colour modes. Cancelling confirmation restores the normal control foreground.
+
 ## Requirements
 
 | ID      | Requirement |

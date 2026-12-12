@@ -65,6 +65,7 @@
           data-icon="x"
           aria-label={armed ? instruction : label}
           data-armed={armed}
+          style:color={armed ? "var(--destructive-foreground, white)" : undefined}
           onclick={activate}
           onkeydown={(e) => {
             if (e.key === "Escape") cancel();
@@ -82,6 +83,5 @@
 <style>
   button[data-armed="true"] {
     background: var(--destructive, #ad2323);
-    color: var(--destructive-foreground, white);
   }
 </style>
