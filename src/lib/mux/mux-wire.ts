@@ -24,6 +24,7 @@ export type MuxCommand =
   | { kind: "detach"; session_id: string }
   | { kind: "view"; session_id: string }
   | { kind: "new_window"; session_id: string; label: string | null }
+  | { kind: "move_window"; session_id: string; window_id: string; to_session_id: string; before_window_id: string | null }
   | { kind: "close_window"; session_id: string; window_id: string }
   | { kind: "rename_session"; session_id: string; label: string }
   | { kind: "rename_window"; session_id: string; window_id: string; label: string }
@@ -71,6 +72,7 @@ export type MuxValue =
   | {
       kind: "status";
       available: boolean;
+      window_moves?: boolean;
       /** Where the provider runs, when it is enabled. */
       location?: MuxLocation;
       /** The provider's host ID, once it has connected. */

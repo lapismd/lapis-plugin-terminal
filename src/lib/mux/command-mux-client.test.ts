@@ -148,6 +148,19 @@ describe("command transport mux client (LPT-044)", () => {
     await expect(wrong.mux.createSession({ shell: "/bin/zsh" })).rejects.toThrow("shell");
   });
 
+  it("exposes window moves only when the host advertises the capability", async () => {
+    const legacy = createCommandMuxClient(fakeTransport(replies).transport);
+    await legacy.probe();
+    expect(legacy.mux.moveWindow).toBeUndefined();
+    const fake = fakeTransport((command) => command.kind === "status"
+      ? { kind: "status", available: true, window_moves: true }
+      : replies(command));
+    const client = createCommandMuxClient(fake.transport);
+    await client.probe();
+    await client.mux.moveWindow!({ sessionId: "s", windowId: "w", toSessionId: "t" });
+    expect(fake.commands.at(-1)).toEqual({kind:"move_window", session_id:"s", window_id:"w", to_session_id:"t", before_window_id:null});
+  });
+
   it("learns availability, location and host ID from status", async () => {
     const fake = fakeTransport(replies);
     const changed = vi.fn();

@@ -701,6 +701,20 @@ export const StandaloneRex: Story = {
     await waitFor(() => expect(visible()).toHaveLength(3), { timeout: 15_000 });
     const app = canvas.getByTestId("terminal-workspace-demo") as HTMLElement & { __lapisApp: App };
     const skillApp = app.__lapisApp;
+    const [origin] = skillApp.workspace.getLeavesOfType("terminal-mux");
+    const initialState = origin!.view.getState();
+    await userEvent.click(canvas.getByRole("button", { name: "Command Palette" }));
+    await userEvent.click(await canvas.findByRole("option", { name: "Move Tab Right" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Command Palette" }));
+    await userEvent.click(await canvas.findByRole("option", { name: "Move Tab Left" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Command Palette" }));
+    await userEvent.click(await canvas.findByRole("option", { name: /Move Tab to Session/ }));
+    await userEvent.click(await canvas.findByRole("option", { name: "Release 2.4" }));
+    await waitFor(() => expect(origin!.view.getState()).toMatchObject({
+      sessionId: "story-release", windowId: initialState.windowId,
+    }));
+    expect(skillApp.workspace.getLeavesOfType("terminal-mux")).toEqual([origin]);
+    await waitFor(() => expect(visible()).toHaveLength(3));
     const sources = skillApp.agentSkills.list().filter((entry) => entry.skill?.name === "lapis-rex");
     expect(sources).toHaveLength(1);
     expect(sources[0]?.ownerPluginId).toBe("rex");

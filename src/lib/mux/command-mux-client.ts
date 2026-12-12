@@ -167,6 +167,11 @@ export function createCommandMuxClient(
       .then((value) => {
         const status = expect(value, "status");
         enabled = status.available;
+        if (status.window_moves) {
+          mux.moveWindow = ({ sessionId, windowId, toSessionId, beforeWindowId }) =>
+            done({ kind: "move_window", session_id: sessionId, window_id: windowId,
+              to_session_id: toSessionId, before_window_id: beforeWindowId ?? null });
+        }
         location = status.location ?? null;
         providerHostId = status.host_id ?? null;
         if (enabled) options.changed?.();

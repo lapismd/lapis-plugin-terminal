@@ -127,4 +127,7 @@ points. Its consumer acceptance uses the packed plugin in Server’s hosted
 terminal catalog and Desktop’s shared-plugin integration catalog. The changeset includes self-contained tabs by default and a declarative opt-in to separate Lapis tabs. Both modes are qualified before release.
 
 The release package includes the lapis-rex guide and the skill content generated from it during prepack. The app-backed installation check compares the installed guide to the source.
+
 Restore tests cover both legacy start keys and newly opened tabs: an explicit start request belongs only to the live terminal owner (LPT-045).
+
+Window move qualification exercises the host capability flag, the last-window transfer through the workspace coordinator, and palette reordering and transfer in the standalone Rex story.

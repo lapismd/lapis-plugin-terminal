@@ -382,6 +382,35 @@ export function createFakeMuxTerminalClient(
       commit(view);
       return { windowId: window.windowId };
     },
+    async moveWindow(request) {
+      await record("moveWindow", request);
+      const source = requireSession(request.sessionId);
+      const destination = requireSession(request.toSessionId);
+      const window = source.windows.find((item) => item.windowId === request.windowId);
+      if (!window) throw new Error("Window is unavailable");
+      const rest = destination.windows.filter((item) => item !== window);
+      const index = request.beforeWindowId === undefined ? rest.length :
+        rest.findIndex((item) => item.windowId === request.beforeWindowId);
+      if (index < 0) throw new Error("Destination anchor is unavailable");
+      rest.splice(index, 0, window);
+      if (source !== destination) {
+        source.windows = source.windows.filter((item) => item !== window);
+        if (source.activeWindowId === window.windowId)
+          source.activeWindowId = source.windows[0]?.windowId ?? null;
+        for (const layer of window.layers) {
+          for (const id of paneIds(layer.root)) {
+            const pane = source.panes[id]!;
+            if (pane.streamId) pane.streamId = nextId("stream");
+            destination.panes[id] = pane;
+            delete source.panes[id];
+          }
+        }
+        destination.activeWindowId = window.windowId;
+        commit(source);
+      }
+      destination.windows = rest;
+      commit(destination);
+    },
     async renameSession(request) {
       await record("renameSession", request);
       const view = requireSession(request.sessionId);
