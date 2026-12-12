@@ -130,9 +130,11 @@ export function registerMuxCommands(plugin: TerminalMuxPluginHost): void {
   plugin.addCommand({
     id: "rex-new-window",
     name: "Rex: New window",
-    checkCallback: withTarget(false, (target) =>
-      command(target, (client) => client.newWindow({ sessionId: target.session.sessionId })),
-    ),
+    checkCallback: withTarget(false, async (target) => {
+      const sessionId = target.session.sessionId;
+      const result = await command(target, (client) => client.newWindow({ sessionId }));
+      if (result) await plugin.muxFor(target.view.muxState.hostId).revealWindow(sessionId, result.windowId, target.view);
+    }),
   });
   plugin.addCommand({
     id: "rex-close-window",

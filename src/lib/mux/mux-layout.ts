@@ -265,17 +265,17 @@ export function moveBounds(bounds: MuxRect, dx: number, dy: number): MuxRect {
 }
 
 /**
- * Tab title for a window leaf: the session name, then the window when the
- * session has more than one (LPT-032).
+ * Tab title for a window leaf: the active session name with a window label fallback (LPT-032).
  */
 export function muxWindowTitle(
   view: MuxSessionView | null | undefined,
   windowId: string,
+  separateWorkspaceTabs = false,
 ): string {
   if (!view) return "Terminal window";
   const window = findWindow(view, windowId);
   const session = view.label && view.label !== view.sessionId ? view.label : "";
   if (!window) return session || "Terminal window";
   if (!session) return window.label;
-  return view.windows.length > 1 ? `${session} · ${window.label}` : session;
+  return !separateWorkspaceTabs && view.windows.length > 1 ? session + " · " + window.label : session;
 }

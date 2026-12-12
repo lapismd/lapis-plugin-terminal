@@ -38,7 +38,7 @@
     background: var(--ui-workspace-background, var(--background));
   }
 
-  .story-workspace-shell :global([data-ui-component="app-shell"]) {
+  .story-workspace-shell > :global([data-app-shell-root]) {
     width: 100%;
     height: 100%;
     min-width: 0;

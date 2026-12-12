@@ -7,5 +7,15 @@
   "author": "Lapis Notes",
   "distribution": "first-party-external",
   "provenance": "official",
-  "enabledByDefault": true
+  "enabledByDefault": true,
+  "lapis": {
+    "contributes": {
+      "agentSkills": [
+        {
+          "name": "lapis-rex",
+          "directory": "skills/lapis-rex"
+        }
+      ]
+    }
+  }
 }

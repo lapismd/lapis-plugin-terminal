@@ -1,7 +1,10 @@
+import { contributeRexSkill } from "./mux/rex-skill";
+import { TerminalInterface } from "./interface/terminal-interface";
 import { TerminalActivation } from "./terminal-activation";
 import {
   Plugin,
   type App,
+  type PackagedSkill,
   type PluginManifest,
   WorkspaceLeaf,
 } from "@lapis-notes/api";
@@ -52,6 +55,9 @@ const MANIFEST: PluginManifest = {
 export const TERMINAL_PLUGIN_VERSION = MANIFEST.version;
 
 export class TerminalPlugin extends Plugin implements TerminalMuxPluginHost {
+  readonly packagedAgentSkills: PackagedSkill[] = [];
+  readonly terminalUI = new TerminalInterface(this);
+  #appearance?: TerminalAppearanceOptions;
   #sessions: TerminalSessionClient;
   readonly #activation = new TerminalActivation();
   #settingsStore = createTerminalSettingsStore();
@@ -64,6 +70,7 @@ export class TerminalPlugin extends Plugin implements TerminalMuxPluginHost {
     app: this.app,
     sessions: () => this.#sessions,
     settings: () => this.getSettings(),
+    workspaceTabs: () => Boolean(this.terminalUI.preferences.values.workspaceTabs),
     createRenderer: () => this.createRenderer(),
     openLeaf: (state, placement) => this.openMuxLeaf(state, placement),
   });
@@ -78,6 +85,7 @@ export class TerminalPlugin extends Plugin implements TerminalMuxPluginHost {
   ) {
     super(app, pluginManifest);
     this.#sessions = sessions ?? hostBridgeTerminalSessionClient();
+    this.#appearance = appearance;
     this.#rendererFactory = () => createGhosttyRenderer(appearance);
   }
 
@@ -120,11 +128,12 @@ export class TerminalPlugin extends Plugin implements TerminalMuxPluginHost {
       ...this.#settingsStore.settings,
       ...patch,
     });
-    await this.saveData(this.#settingsStore.settings);
+    if (Object.keys(patch).length) this.terminalUI.preferences.notify();
+    await this.terminalUI.persist({ ...this.#settingsStore.settings });
   }
 
   createRenderer(): Promise<TerminalRenderer> {
-    return this.#rendererFactory();
+    return this.terminalUI.renderer(this.#rendererFactory, this.#appearance);
   }
 
   useFakeSessions(sessions: TerminalSessionClient = createFakeTerminalSessionClient()): void {
@@ -137,10 +146,12 @@ export class TerminalPlugin extends Plugin implements TerminalMuxPluginHost {
   }
 
   async onload(): Promise<void> {
-    this.#settingsStore.hydrate(await this.loadData());
-    registerTerminalSettings(this);
+    const stored = await this.loadData();
+    this.#settingsStore.hydrate(stored);
     // Rex windows have one owner per App (LPT-043).
     const ownsMux = claimMuxView(this);
+    this.terminalUI.load(stored?.appearance, () => this.updateSettings({}), ownsMux, this.#appearance);
+    this.terminalUI.settings = registerTerminalSettings(this);
     if (ownsMux) registerRexHostsSettings(this);
     this.registerView(
       TERMINAL_VIEW_TYPE,
@@ -166,6 +177,7 @@ export class TerminalPlugin extends Plugin implements TerminalMuxPluginHost {
         { kind: "internal" },
       );
       registerMuxCommands(this);
+      contributeRexSkill(this, this.packagedAgentSkills);
     }
     this.register(() => this.#workspaces.dispose());
     this.addRibbonIcon("square-terminal", "Open Terminal", () => {
@@ -196,9 +208,10 @@ export class TerminalPlugin extends Plugin implements TerminalMuxPluginHost {
     return this.createTerminal();
   }
 
-  private async newTerminalLeaf(activate = true): Promise<WorkspaceLeaf> {
+  private async newTerminalLeaf(activate = true, origin?: WorkspaceLeaf): Promise<WorkspaceLeaf> {
     const workspace = this.app.workspace;
-    const leaf = activate ? workspace.getBottomLeaf() : new WorkspaceLeaf();
+    const leaf = !activate || origin?.parent ? new WorkspaceLeaf() : workspace.getBottomLeaf();
+    if (activate && origin?.parent) origin.parent.addChild(leaf);
     if (!activate) {
       workspace.bottomPanel.addChild(leaf);
       workspace.bottomPanel.selected = leaf;
@@ -214,8 +227,8 @@ export class TerminalPlugin extends Plugin implements TerminalMuxPluginHost {
     return leaf;
   }
 
-  async createTerminal(): Promise<WorkspaceLeaf> {
-    const leaf = await this.newTerminalLeaf();
+  async createTerminal(origin?: WorkspaceLeaf): Promise<WorkspaceLeaf> {
+    const leaf = await this.newTerminalLeaf(true, origin);
     await this.app.workspace.revealLeaf(leaf);
     return leaf;
   }
@@ -241,7 +254,7 @@ export class TerminalPlugin extends Plugin implements TerminalMuxPluginHost {
   }
 
   async onunload(): Promise<void> {
-    await this.#activation.drain();
+    await Promise.all([this.#activation.drain(), this.terminalUI.drain()]);
   }
 
   private async seedDefaultTerminal(current: () => boolean): Promise<void> {

@@ -2,6 +2,7 @@ import { resolveTerminalHostTheme, type TerminalHostTheme } from "./host-theme";
 import { createLoginBannerMuter } from "./login-banner";
 import type {
   TerminalRenderer,
+  TerminalCursorStyle,
   TerminalRendererSize,
 } from "./terminal-renderer";
 
@@ -19,6 +20,8 @@ export type GhosttyTerminal = {
   ) => EventSubscription;
   focus?: () => void;
   options?: {
+    fontFamily?: string;
+    fontSize?: number;
     theme?: Partial<TerminalHostTheme>;
     cursorBlink?: boolean;
     cursorStyle?: "block" | "underline" | "bar";
@@ -62,6 +65,7 @@ export function wrapGhosttyRenderer(
   const subscriptions: Array<() => void> = [];
   /** Cleared by setActive(false); the cursor then stays idle. */
   let paneActive = true;
+  let cursor = {style:"block" as TerminalCursorStyle, blink:true};
   let refreshFocus: (() => void) | null = null;
   const muteLoginBanner = createLoginBannerMuter();
 
@@ -71,8 +75,11 @@ export function wrapGhosttyRenderer(
       if (disposed) throw new Error("ghostty renderer is disposed");
       applyHostTheme(element, terminal, false);
       terminal.loadAddon(fit as never);
-      const keepFocus = options?.focus === false;
-      const previousFocus = keepFocus ? activeElementOf(element) : null;
+      const previousFocus = activeElementOf(element);
+      const keepFocus = options?.focus === false || Boolean(
+        previousFocus && previousFocus !== element.ownerDocument?.body &&
+        !element.contains(previousFocus) && !previousFocus.contains(element)
+      );
       terminal.open(element);
       opened = true;
       subscriptions.push(
@@ -87,7 +94,7 @@ export function wrapGhosttyRenderer(
           if (!disposed && !fixed) fit.fit();
         }),
         observeHostTheme(element, terminal),
-        observeFocus(element, terminal, () => paneActive, (apply) => {
+        observeFocus(element, terminal, () => paneActive, () => cursor, (apply) => {
           refreshFocus = apply;
         }),
       );
@@ -134,6 +141,15 @@ export function wrapGhosttyRenderer(
     resize(cols, rows) {
       if (!disposed && opened) terminal.resize(cols, rows);
     },
+    setFont(family, sizePx) {
+      if (disposed || !terminal.options) return;
+      terminal.options.fontFamily = family;
+      terminal.options.fontSize = sizePx;
+      if (!opened) return;
+      if (fixed) holdGrid(terminal, fixed);
+      else fit.fit();
+    },
+    setCursor(style,blink) { cursor = {style,blink}; refreshFocus?.(); },
     setActive(next) {
       if (paneActive === next) return;
       paneActive = next;
@@ -240,7 +256,8 @@ function observeHostResize(
 function observeFocus(
   element: HTMLElement,
   terminal: GhosttyTerminal,
-  isActive: () => boolean = () => true,
+  isActive: () => boolean,
+  cursor: () => {style:TerminalCursorStyle; blink:boolean},
   expose?: (apply: () => void) => void,
 ): () => void {
   const outline = createIdleCursor(element, terminal);
@@ -249,8 +266,9 @@ function observeFocus(
     const current = element.ownerDocument?.activeElement ?? null;
     const focused = isActive() && Boolean(current && element.contains(current));
     terminal.options ??= {};
-    if (terminal.options.cursorBlink !== focused) terminal.options.cursorBlink = focused;
-    const style = focused ? "block" : "bar";
+    const blink = focused && cursor().blink;
+    if (terminal.options.cursorBlink !== blink) terminal.options.cursorBlink = blink;
+    const style = focused ? cursor().style : "bar";
     if (terminal.options.cursorStyle !== style) terminal.options.cursorStyle = style;
     if (wasFocused !== focused) {
       wasFocused = focused;

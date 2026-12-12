@@ -9,7 +9,7 @@ import type { TerminalSessionClient } from "../terminal-session-fake";
 import type { TerminalMuxPlacement, TerminalPluginSettings } from "../terminal-settings";
 import type { TerminalMuxClient } from "./mux-types";
 import { TERMINAL_MUX_VIEW_TYPE, type TerminalMuxViewState } from "./mux-view-type";
-import { MuxWorkspace } from "./mux-workspace";
+import { type MuxWindowLeaf, MuxWorkspace } from "./mux-workspace";
 
 /**
  * What the multiplexer commands, window view and host settings need from the
@@ -35,6 +35,7 @@ export type MuxWorkspacesOptions = {
   app: App;
   sessions(): TerminalSessionClient;
   settings(): TerminalPluginSettings;
+  workspaceTabs(): boolean;
   createRenderer(): Promise<TerminalRenderer>;
   openLeaf(state: TerminalMuxViewState, placement: TerminalMuxPlacement): Promise<unknown>;
 };
@@ -78,6 +79,12 @@ export class MuxWorkspaces {
       sessions: () => this.options.sessions(),
       ...(remote ? { remote } : {}),
       settings: () => this.options.settings(),
+      workspaceTabs: () => this.options.workspaceTabs(),
+      activeView: () => {
+        const view = app.workspace.activeLeaf?.view;
+        return view?.getViewType() === TERMINAL_MUX_VIEW_TYPE && "muxState" in view && "select" in view
+          ? view as unknown as MuxWindowLeaf : undefined;
+      },
       createRenderer: () => this.options.createRenderer(),
       openLeaf: async (state, placement) => {
         await this.options.openLeaf(state, placement);
