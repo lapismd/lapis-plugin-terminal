@@ -13,6 +13,10 @@ import {
   verifyImmutablePackages,
 } from "./workspace-catalog.mjs";
 import { forwardPatch, narrowsRange } from "./registry-range.mjs";
+import {
+  peerFactsChanged,
+  verifyAuthoredPeerTransition,
+} from "./authored-peer-transition.mjs";
 
 const fail = (reason) => {
   throw Error(`Terminal workspace intake: ${reason}`);
@@ -25,10 +29,24 @@ export function verifyWorkspaceTransition({
   changedFiles,
   baseDocuments,
   documents,
+  changesets,
 }) {
   const policy = expectedPolicy;
   verifyImmutablePackages(policy, before, files, old, facts);
   if (equal(old, facts)) return;
+  // A public peer change is an authored contract change, never a candidate.
+  if (peerFactsChanged(old, facts))
+    return verifyAuthoredPeerTransition({
+      policy,
+      before,
+      files,
+      old,
+      facts,
+      changedFiles,
+      baseDocuments,
+      documents,
+      changesets,
+    });
   const allowed = new Set([
     ...policy.manifests,
     "pnpm-lock.yaml",
@@ -148,12 +166,24 @@ export function checkWorkspaceIntake(
     return result;
   }
   const baseline = verifyCanonicalIntake({ read: previous });
+  const changedFiles = previous.changedFiles();
   verifyWorkspaceTransition({
     before,
     files,
     old: baseline.facts,
     facts: result.facts,
-    changedFiles: previous.changedFiles(),
+    changedFiles,
+    changesets: Object.fromEntries(
+      changedFiles
+        .filter((path) => /^\.changeset\/[^/]+\.md$/.test(path))
+        .flatMap((path) => {
+          try {
+            return [[path, read(path)]];
+          } catch {
+            return [];
+          }
+        }),
+    ),
     baseDocuments: Object.fromEntries(
       expectedPolicy.chapters.map((path) => [path, previous(path)]),
     ),

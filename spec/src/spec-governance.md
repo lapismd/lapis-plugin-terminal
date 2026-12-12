@@ -5,7 +5,7 @@
 | ID           | Requirement                                                                                                                                                                                                                                                                                      |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | LPT-SPEC-001 | `spec/src` MUST remain the canonical standalone specification and MUST build with mdBook.                                                                                                                                                                                                        |
-| LPT-SPEC-002 | Protected package, manifest, source, agent-guidance, and validation changes MUST update an owning canonical chapter in the same Jujutsu change. Existing dependency version updates and lockfiles MAY omit canonical edits for any author on PRs and main; all functional gates remain required. |
+| LPT-SPEC-002 | Protected package, manifest, source, agent-guidance, and validation changes MUST update an owning canonical chapter in the same Jujutsu change. Existing dependency version updates and lockfiles MAY omit canonical edits for any author on PRs and main; all functional gates remain required. A public peer range MAY only widen, as an authored change that updates the owning hosted-consumer contract and adds a minor Changeset ([Dependency admission](dependency-automation.md)). |
 | LPT-SPEC-003 | Every normative requirement ID MUST be unique and MUST have exactly one verification row.                                                                                                                                                                                                        |
 | LPT-SPEC-004 | Published package manifests MUST use portable semver ranges and MUST NOT contain `workspace:`, `link:`, `file:`, or machine-specific dependency paths.                                                                                                                                           |
 
@@ -17,9 +17,9 @@ Lapis or Design Core dependencies.
 Validation uses the Deno-free spec-validator 0.2.1 release from npm. The
 qualified hosted UI uses released API/Design Core peers, never local source
 aliases in the publishable manifest, workspace configuration or lockfile.
-The committed lockfile resolves API 0.6.5, UI 0.2.5 and Design Core 0.13.4 from
-npm; clean registry installation passes all 27 tests plus check, build,
-specification and package validation.
+The committed lockfile resolves the validation cohort that the "Native hosted
+consumers" paragraph of `plugins/terminal.md` names, from npm; clean registry
+installation passes the test, check, build, specification and package lanes.
 
 The canonical GitHub repository is `lapismd/lapis-plugin-terminal`. Pull requests
 and main pushes run the source, test, build, specification and package checks
