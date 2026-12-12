@@ -157,3 +157,5 @@ A restored leaf waits for Start because start requests are transient (LPT-045).
 npm, runtime and manifest versions must match.
 
 Attached views report whether their host supports reordering and cross-session tab moves (LPT-044).
+
+Release 0.10.0 ships the shared workspace, palette, activity, terminal appearance, Rex tab moves and the lapis-rex skill. It supports the Server API 0.13 cohort.
