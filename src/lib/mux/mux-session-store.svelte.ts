@@ -1,5 +1,7 @@
 import { dividerPanes, isNewerView } from "./mux-layout";
+import { newerProgram } from "./program-activity";
 import type {
+  MuxPaneProgram,
   MuxSessionView,
   MuxSplitNode,
   MuxViewChangedEvent,
@@ -23,6 +25,12 @@ export type MuxSessionChange = {
  */
 export class MuxSessionStore {
   views = $state<Record<string, MuxSessionView>>({});
+  /**
+   * Programs from pane events, by session then pane (LPT-038). Kept apart
+   * from views so a program change never replaces a view or remounts a
+   * renderer; `program()` returns the newer of this and the view's copy.
+   */
+  programs = $state<Record<string, Record<string, MuxPaneProgram>>>({});
   errors = $state<Record<string, string>>({});
   #pending = $state<Record<string, PendingRatio>>({});
   #attached = new Map<string, Promise<MuxSessionView | null>>();
@@ -41,6 +49,11 @@ export class MuxSessionStore {
 
   view(sessionId: string): MuxSessionView | null {
     return this.views[sessionId] ?? null;
+  }
+
+  /** The newest known program of a pane, by provider version. */
+  program(sessionId: string, paneId: string): MuxPaneProgram | null {
+    return newerProgram(this.views[sessionId]?.panes[paneId]?.program, this.programs[sessionId]?.[paneId]);
   }
 
   isAttached(sessionId: string): boolean {
@@ -97,6 +110,7 @@ export class MuxSessionStore {
     const { [sessionId]: _error, ...errors } = this.errors;
     this.views = views;
     this.errors = errors;
+    delete this.programs[sessionId];
     this.#pending = Object.fromEntries(
       Object.entries(this.#pending).filter(([key]) => !key.startsWith(`${sessionId}\u0000`)),
     );
@@ -156,6 +170,10 @@ export class MuxSessionStore {
 
   #onEvent(event: MuxViewChangedEvent): void {
     if (!this.#attached.has(event.sessionId)) return;
+    if (event.paneId && event.program !== undefined) {
+      this.#applyProgram(event.sessionId, event.paneId, event.program);
+      return;
+    }
     if (event.closed) {
       const previous = this.view(event.sessionId);
       this.disown(event.sessionId);
@@ -211,6 +229,19 @@ export class MuxSessionStore {
       this.#pending = Object.fromEntries(remaining);
     }
     this.#emit({ sessionId: view.sessionId, view, previous });
+  }
+
+  /** Keeps a pane's program only when newer than what is held. */
+  #applyProgram(sessionId: string, paneId: string, program: MuxPaneProgram | null): void {
+    const held = this.programs[sessionId];
+    if (!program) {
+      if (held?.[paneId]) delete held[paneId];
+      return;
+    }
+    const current = this.program(sessionId, paneId);
+    if (current && current.version >= program.version) return;
+    if (held) held[paneId] = program;
+    else this.programs[sessionId] = { [paneId]: program };
   }
 
   #dropPending(key: string): void {

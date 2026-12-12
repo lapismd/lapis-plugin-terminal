@@ -483,3 +483,79 @@ export const Unavailable: Story = {
     expect(canvas.queryByTestId("mux-pane")).toBeNull();
   },
 };
+
+// LPT-038 to LPT-041: application icons and live program status from
+// provider metadata, without remounting any renderer.
+export const ProgramStatus: Story = {
+  args: { scenario: "two-way" },
+  play: async ({ canvasElement }) => {
+    const canvas = await panes(canvasElement, 2, 2);
+    const fake = control(canvasElement);
+    const view = fake.snapshot(MUX_STORY_SESSION);
+    const [left, right] = Object.keys(view.panes);
+    const surfaces = [...canvasElement.querySelectorAll('[data-testid="mux-pane-surface"] canvas')];
+    const pane = (paneId: string) =>
+      canvasElement.querySelector<HTMLElement>(`[data-testid="mux-pane"][data-pane-id="${paneId}"]`)!;
+    const indicator = (paneId: string) =>
+      pane(paneId).querySelector<HTMLElement>('[data-testid="mux-activity"]')!;
+    const icon = (paneId: string) =>
+      pane(paneId).querySelector<HTMLElement>('[data-testid="mux-app-icon"]')!;
+    const zsh = { name: "zsh", argv0: "-zsh" };
+
+    // Unknown activity shows the shell's icon and no indicator.
+    fake.setProgram(MUX_STORY_SESSION, left!, { processKnown: true, foreground: zsh });
+    await waitFor(() => expect(icon(left!)).toHaveAttribute("data-icon", "zsh"));
+    expect(indicator(left!)).toHaveAttribute("data-state", "unknown");
+
+    fake.setProgram(MUX_STORY_SESSION, left!, {
+      processKnown: true,
+      foreground: { name: "node", argv0: "claude" },
+      ancestors: [zsh],
+      statuses: [
+        {
+          id: "",
+          state: "blocked",
+          kind: "permission",
+          app: "claude-code",
+          effectiveApp: "claude-code",
+          message: "<b>Allow</b> Bash(ls)?",
+          updatedAt: "2026-12-12T00:00:00Z",
+        },
+      ],
+    });
+    fake.setProgram(MUX_STORY_SESSION, right!, {
+      processKnown: true,
+      foreground: { name: "node", script: "/usr/lib/node_modules/@openai/codex/bin/codex.js" },
+      statuses: [{ id: "", state: "working", progress: 40, app: "codex", updatedAt: "2026-12-12T00:00:01Z" }],
+    });
+    await waitFor(() => expect(icon(left!)).toHaveAttribute("data-icon", "claudecode"));
+    expect(icon(right!)).toHaveAttribute("data-icon", "codex");
+    const blocked = indicator(left!);
+    expect(blocked).toHaveAttribute("data-state", "blocked");
+    expect(blocked).toHaveAttribute("data-reason", "permission");
+    // Program text stays plain text.
+    expect(blocked).toHaveAccessibleName("Claude Code: Waiting for permission — <b>Allow</b> Bash(ls)?");
+    expect(blocked.querySelector("b")).toBeNull();
+    expect(indicator(right!)).toHaveAccessibleName("OpenAI Codex: Working, 40%");
+
+    // The tab shows the focused pane's app and the window's most urgent state.
+    const tab = canvas.getByRole("tab");
+    expect(tab.querySelector('[data-testid="mux-app-icon"]')).toHaveAttribute("data-icon", "claudecode");
+    expect(tab.querySelector('[data-testid="mux-activity"]')).toHaveAttribute("data-state", "blocked");
+    const tabWidth = tab.getBoundingClientRect().width;
+
+    fake.setProgram(MUX_STORY_SESSION, left!, {
+      processKnown: true,
+      foreground: zsh,
+      statuses: [{ id: "", state: "done", app: "claude-code", owner: { pid: 4, name: "node" }, updatedAt: "2026-12-12T00:00:02Z" }],
+    });
+    await waitFor(() => expect(indicator(left!)).toHaveAttribute("data-state", "done"));
+    // The agent exited: the shell icon returns while its done record stays.
+    expect(icon(left!)).toHaveAttribute("data-icon", "zsh");
+    expect(tab.querySelector('[data-testid="mux-activity"]')).toHaveAttribute("data-state", "working");
+    expect(tab.getBoundingClientRect().width).toBeCloseTo(tabWidth, 0);
+
+    // Metadata changes never remount a renderer.
+    expect([...canvasElement.querySelectorAll('[data-testid="mux-pane-surface"] canvas')]).toEqual(surfaces);
+  },
+};

@@ -111,3 +111,65 @@ describe("mux session store (LPT-025)", () => {
     expect(store.isAttached("s")).toBe(false);
   });
 });
+
+describe("mux session store programs (LPT-038)", () => {
+  const working = {
+    foreground: { name: "claude" },
+    processKnown: true,
+    statuses: [{ id: "", state: "working" as const, updatedAt: "t1" }],
+  };
+
+  it("applies program events without refetching the view or replacing it", async () => {
+    const { store, control } = setup();
+    await store.ensureAttached("s");
+    const view = store.view("s");
+    const paneId = control.paneIdByLabel("s", "a");
+    const calls = control.calls.length;
+    control.setProgram("s", paneId, working);
+    await flush();
+    expect(store.program("s", paneId)?.statuses?.[0]?.state).toBe("working");
+    expect(store.view("s")).toBe(view);
+    expect(control.calls.length).toBe(calls);
+    // Panes keep independent identities.
+    const other = control.paneIdByLabel("s", "b");
+    expect(store.program("s", other)).toBeNull();
+  });
+
+  it("keeps the newest program when a late view or event carries an older one", async () => {
+    const { store, control } = setup();
+    await store.ensureAttached("s");
+    const paneId = control.paneIdByLabel("s", "a");
+    const newer = control.setProgram("s", paneId, { ...working, version: 10 })!;
+    await flush();
+    control.emitProgram("s", paneId, { ...working, version: 9, statuses: [] });
+    await flush();
+    expect(store.program("s", paneId)?.version).toBe(10);
+    // A refetched view with an older program copy does not win either.
+    control.mutate("s", (view) => {
+      view.panes[paneId]!.program = { ...newer, version: 8, statuses: [] };
+    });
+    await flush();
+    expect(store.program("s", paneId)?.statuses).toHaveLength(1);
+  });
+
+  it("hydrates programs from the attached view and forgets them on disown", async () => {
+    const { store, control } = setup();
+    const paneId = control.paneIdByLabel("s", "a");
+    control.setProgram("s", paneId, working);
+    await store.ensureAttached("s");
+    expect(store.program("s", paneId)?.foreground?.name).toBe("claude");
+    control.setProgram("s", paneId, null);
+    await flush();
+    // A removal clears the event copy; the attached view still has its own.
+    store.disown("s");
+    expect(store.program("s", paneId)).toBeNull();
+  });
+
+  it("ignores program events for sessions it does not hold", async () => {
+    const { store, control } = setup();
+    const paneId = control.paneIdByLabel("s", "a");
+    control.setProgram("s", paneId, working);
+    await flush();
+    expect(store.programs["s"]).toBeUndefined();
+  });
+});

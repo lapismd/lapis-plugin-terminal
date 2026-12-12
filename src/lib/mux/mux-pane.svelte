@@ -4,6 +4,10 @@
   import { canFloatPane, containsPane, findWindowOfPane, windowPaneIds } from "./mux-layout";
   import { untrack } from "svelte";
   import { attachMuxPaneStream } from "./mux-pane-stream";
+  import { resolveMuxApp } from "./app-registry";
+  import MuxAppIcon from "./mux-app-icon.svelte";
+  import MuxActivityIndicator from "./mux-activity.svelte";
+  import { terminalActivity } from "./program-activity";
   import type { MuxRenderContext } from "./mux-render-context";
   import type { MuxPane } from "./mux-types";
   import { isUserFocus, trackUserFocus } from "./user-focus";
@@ -31,6 +35,11 @@
   } = $props();
 
   let title = $derived(pane?.label || "Terminal pane");
+  // Identity and activity come from provider metadata only; changes here
+  // re-render the header, never the renderer (LPT-041).
+  let program = $derived(context.store.program(sessionId, paneId));
+  let app = $derived(resolveMuxApp(program));
+  let activity = $derived(terminalActivity(program));
   function paneWindow() {
     const view = context.store.view(sessionId);
     return view ? findWindowOfPane(view, paneId) : null;
@@ -248,11 +257,14 @@
       data-mux-move-handle={canMove ? "" : undefined}
       title={canMove ? "Drag to move pane" : undefined}
     >
-      <span class="mux-pane-grip-icon mux-pane-grip-icon--idle"><WorkspaceIcon name="terminal" /></span>
+      <span class="mux-pane-grip-icon mux-pane-grip-icon--idle" title={app.name} data-app-id={app.appId}>
+        <MuxAppIcon icon={app.icon} />
+      </span>
       {#if canMove}
         <span class="mux-pane-grip-icon mux-pane-grip-icon--move"><WorkspaceIcon name="move" /></span>
       {/if}
       <span class="mux-pane-title" data-testid="mux-pane-title">{title}</span>
+      <MuxActivityIndicator {activity} appName={app.name} stale={!context.store.client.available} />
       {#if pane?.remote && !placeholder}
         <span
           class="mux-pane-remote"
