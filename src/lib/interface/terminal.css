@@ -706,25 +706,4 @@
     --terminal-smoothing: auto;
     --terminal-osx-smoothing: auto;
   }
-  /* A short dock already shows the shell name in the tab. Float its close
-   action so the PTY retains the available rows. */
-  @container terminal-pane (max-height: 10rem) {
-    :scope:is([data-position="Top"], [data-position="Bottom"]) .plain-shell .terminal-pane-heading {
-      position: absolute;
-      inset: 0.25rem 0.25rem auto auto;
-      z-index: 1;
-      width: auto;
-      height: auto;
-      padding: 0;
-      opacity: 0;
-    }
-    :scope:is([data-position="Top"], [data-position="Bottom"])
-      .plain-shell:is(:hover, :focus-within)
-      .terminal-pane-heading {
-      opacity: 1;
-    }
-    .plain-shell .terminal-pane-heading > :is(svg, .plain-pane-title) {
-      display: none;
-    }
-  }
 }

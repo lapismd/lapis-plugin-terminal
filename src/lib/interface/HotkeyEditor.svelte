@@ -3,6 +3,7 @@
   import { Button } from "@lapismd/design-core/shadcn/button";
   import { WorkspaceIcon } from "@lapismd/design-core/workspace/icon";
   import { onMount, tick } from "svelte";
+  import { createSubscriber } from "svelte/reactivity";
 
   let { commands, commandId, label, formatBinding, mac, back, report }: {
     commands: App["commands"];
@@ -20,7 +21,14 @@
   let draft = $state<Hotkey | null>(null);
   let recorder = $state<HTMLButtonElement | null>(null);
   let writing = $state(false);
-  const bindings = $derived(commands.getEffectiveHotkeys(commandId));
+  const observeBindings = createSubscriber((update) => {
+    const ref = commands.on("hotkeys-updated", update);
+    return () => commands.offref(ref);
+  });
+  const bindings = $derived.by(() => {
+    observeBindings();
+    return commands.getEffectiveHotkeys(commandId);
+  });
 
   async function setRecording(active: boolean) {
     draft = null;
