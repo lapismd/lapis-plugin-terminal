@@ -43,7 +43,7 @@ export default defineConfig(tableRequirements(), {
     book: true,
     packageManifest: {
       name: "@lapis-notes/lapis-plugin-terminal",
-      version: "0.7.0",
+      version: "0.8.0",
       privateAllowed: false,
       portableDependencies: true,
       manifestPath: "manifest.json",

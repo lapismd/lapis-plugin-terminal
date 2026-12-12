@@ -1,5 +1,14 @@
 # @lapis-notes/lapis-plugin-terminal
 
+## 0.8.0
+
+### Minor Changes
+
+- 41a6d3e: Add `TerminalMuxPlugin`, which registers only the Rex features under the `rex`
+  plugin id for hosts that keep their own `terminal` plugin, and
+  `createCommandMuxClient`, a `TerminalMuxClient` over a snake_case command
+  transport with exported wire types. `terminal-mux` now has one owner per App.
+
 ## 0.7.0
 
 ### Minor Changes
