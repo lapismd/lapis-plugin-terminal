@@ -1,7 +1,7 @@
 <script lang="ts">
   import * as Tooltip from "@lapismd/design-core/shadcn/tooltip";
   import { WorkspaceIcon } from "@lapismd/design-core/workspace/icon";
-  import { containsPane, findWindowOfPane, windowPaneIds } from "./mux-layout";
+  import { canFloatPane, containsPane, findWindowOfPane, windowPaneIds } from "./mux-layout";
   import { untrack } from "svelte";
   import { attachMuxPaneStream } from "./mux-pane-stream";
   import type { MuxRenderContext } from "./mux-render-context";
@@ -53,6 +53,10 @@
     return window ? windowPaneIds(window).length > 1 : false;
   });
   let canMinimize = $derived(Boolean(floatingLayerId));
+  let canFloat = $derived.by(() => {
+    const window = paneWindow();
+    return window ? canFloatPane(window, paneId) : false;
+  });
 
   let error = $state<string | null>(null);
   // Renderer mounting moves focus programmatically; only later focus counts.
@@ -127,6 +131,8 @@
   }
 
   function toggleFloat() {
+    // The only tiled pane cannot float; the tiled layer must not empty (LPT-031).
+    if (!canFloat) return;
     act((client) => client.floatPane({ sessionId, paneId, floating: !floating }));
   }
 
@@ -264,7 +270,13 @@
         {#if !zoomed}
           {@render action("Split right", "columns-2", () => split("row"))}
           {@render action("Split down", "rows-2", () => split("column"))}
-          {@render action(floating ? "Dock pane" : "Float pane", "copy", toggleFloat, floating)}
+          {@render action(
+            floating ? "Dock pane" : "Float pane",
+            "copy",
+            toggleFloat,
+            floating,
+            canFloat ? undefined : "The window's only tiled pane cannot float",
+          )}
         {/if}
         {@render action(
           zoomed ? "Restore pane" : "Zoom pane",
@@ -329,13 +341,24 @@
   {/if}
 </div>
 
-{#snippet action(label: string, icon: string, run: () => void, pressed?: boolean)}
+{#snippet action(
+  label: string,
+  icon: string,
+  run: () => void,
+  pressed?: boolean,
+  disabledReason?: string,
+)}
+  <!-- aria-disabled keeps the button focusable so its reason stays reachable. -->
   <button
     type="button"
-    class={["mux-pane-action", { "mux-pane-action--pressed": pressed }]}
+    class={[
+      "mux-pane-action",
+      { "mux-pane-action--pressed": pressed, "mux-pane-action--disabled": disabledReason },
+    ]}
     aria-label={label}
     aria-pressed={pressed}
-    title={label}
+    aria-disabled={disabledReason ? "true" : undefined}
+    title={disabledReason ?? label}
     data-testid="mux-pane-action"
     data-action={label}
     data-icon={icon}
@@ -509,6 +532,15 @@
   .mux-pane-action--pressed:hover {
     background: color-mix(in srgb, var(--ui-workspace-accent, var(--primary, #2563eb)) 12%, transparent);
     color: var(--ui-workspace-accent, var(--primary, #2563eb));
+  }
+
+  /* An unavailable action stays focusable for its reason, but reads inert. */
+  .mux-pane-action--disabled,
+  .mux-pane-action--disabled:hover {
+    background: transparent;
+    color: inherit;
+    opacity: 0.4;
+    cursor: not-allowed;
   }
 
   .mux-pane-action:focus-visible {

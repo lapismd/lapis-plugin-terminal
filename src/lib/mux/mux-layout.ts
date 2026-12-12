@@ -114,6 +114,17 @@ export function fractionStyle(rect: MuxRect): {
   return { left: pct(rect.x), top: pct(rect.y), width: pct(rect.width), height: pct(rect.height) };
 }
 
+/**
+ * Whether the float toggle may act on a pane (LPT-031). A floating pane can
+ * always dock; a tiled pane floats only when its tiled layer keeps another
+ * pane, so floating never empties the tiled layer.
+ */
+export function canFloatPane(window: MuxWindow, paneId: string): boolean {
+  const layer = window.layers.find((entry) => containsPane(entry.root, paneId));
+  if (!layer) return false;
+  return layer.floating || paneIds(layer.root).length > 1;
+}
+
 export function floatingLayers(window: MuxWindow): MuxLayer[] {
   return window.layers.filter((layer) => layer.floating && !layer.minimized);
 }

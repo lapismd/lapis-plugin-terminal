@@ -9,6 +9,7 @@ export type MuxStoryScenario =
   | "foreign"
   | "remote"
   | "unavailable"
+  | "single"
   | "playground";
 
 export const MUX_STORY_SESSION = "story";
@@ -63,6 +64,7 @@ export const MUX_STORY_WINDOWS: Record<MuxStoryScenario, FakeMuxWindowSpec> = {
     },
   },
   unavailable: { label: "editor", layout: "editor" },
+  single: { label: "zsh", layout: "zsh", focused: "zsh" },
   playground: {
     label: "zsh ~",
     layout: {
