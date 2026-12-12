@@ -202,6 +202,48 @@ export const PaneControls: Story = {
   },
 };
 
+// LPT-031: the only tiled pane cannot float, so the tiled layer never empties.
+export const SinglePaneCannotFloat: Story = {
+  args: { scenario: "single" },
+  play: async ({ canvasElement }) => {
+    const canvas = await panes(canvasElement, 1, 1);
+    const only = canvas.getByRole("group", { name: "zsh" });
+    const float = within(only).getByRole("button", { name: "Float pane" });
+    expect(float).toHaveAttribute("aria-disabled", "true");
+    expect(float).toHaveAttribute("title", expect.stringMatching(/only tiled pane/i));
+    await userEvent.click(float);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(control(canvasElement).calls.some((call) => call.method === "floatPane")).toBe(false);
+    expect(canvas.queryByTestId("mux-floating-layer")).toBeNull();
+
+    // A second tiled pane makes floating available again.
+    await userEvent.click(within(only).getByRole("button", { name: "Split right" }));
+    await panes(canvasElement, 2, 2);
+    for (const button of canvas.getAllByRole("button", { name: "Float pane" })) {
+      expect(button).not.toHaveAttribute("aria-disabled");
+    }
+    const first = canvas.getAllByTestId("mux-pane")[0]!;
+    await userEvent.click(within(first).getByRole("button", { name: "Float pane" }));
+    await waitFor(() => expect(canvas.getByTestId("mux-floating-layer")).toBeTruthy());
+
+    // The pane left tiled is alone again, so it cannot float; the floating one docks.
+    await waitFor(() => {
+      const tiled = canvasElement.querySelector<HTMLElement>(
+        '[data-testid="mux-pane"].mux-pane--docked',
+      )!;
+      expect(within(tiled).getByRole("button", { name: "Float pane" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+    });
+    const layer = canvas.getByTestId("mux-floating-layer");
+    const dock = within(layer).getByRole("button", { name: "Dock pane" });
+    expect(dock).not.toHaveAttribute("aria-disabled");
+    await userEvent.click(dock);
+    await waitFor(() => expect(canvas.queryByTestId("mux-floating-layer")).toBeNull());
+  },
+};
+
 export const PaneMove: Story = {
   args: { scenario: "two-way" },
   play: async ({ canvasElement }) => {

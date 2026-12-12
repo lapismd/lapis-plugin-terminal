@@ -98,3 +98,7 @@ The 0.6.1 patch release uses the same immutable v-tag workflow after source and
 packaged-runtime qualification. It draws Rex panes at the grid their size owner
 imposes and makes claim-on-focus the default Rex pane control. Its release commit
 consumes the patch changeset into CHANGELOG.md.
+
+The next patch release disables the Rex float toggle on a window's only tiled
+pane (LPT-031), so floating it can no longer empty the tiled layer. Its release
+commit consumes the patch changeset into CHANGELOG.md.

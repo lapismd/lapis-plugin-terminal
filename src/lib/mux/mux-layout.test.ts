@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  canFloatPane,
   clampRatio,
   dividerPanes,
   findSplitBetween,
@@ -143,6 +144,45 @@ describe("floating layer movement (LPT-031)", () => {
     expect(moveBounds(bounds, -0.2, 0.1)).toEqual({ ...bounds, x: 0.3, y: expect.closeTo(0.2) });
     expect(moveBounds(bounds, 0.5, -0.5)).toEqual({ ...bounds, x: 0.6, y: 0 });
     expect(moveBounds({ x: 0, y: 0, width: 1.2, height: 1 }, 0.3, 0.3)).toMatchObject({ x: 0, y: 0 });
+  });
+});
+
+describe("float availability (LPT-031)", () => {
+  const layer = (layerId: string, root: MuxNode, floating = false) => ({
+    layerId,
+    floating,
+    minimized: false,
+    bounds: floating ? { x: 0.5, y: 0.1, width: 0.4, height: 0.3 } : null,
+    root,
+  });
+  const win = (...layers: ReturnType<typeof layer>[]) => ({
+    windowId: "w",
+    label: "w",
+    focusedPaneId: null,
+    zoomedPaneId: null,
+    layers,
+  });
+
+  it("keeps the only tiled pane from floating", () => {
+    expect(canFloatPane(win(layer("base", pane("a"))), "a")).toBe(false);
+    // A floating layer does not count towards the tiled layer.
+    const withFloat = win(layer("base", pane("a")), layer("f", pane("b"), true));
+    expect(canFloatPane(withFloat, "a")).toBe(false);
+  });
+
+  it("floats a tiled pane once the tiled layer has another", () => {
+    const two = win(layer("base", split("s", "row", pane("a"), pane("b"))));
+    expect(canFloatPane(two, "a")).toBe(true);
+    expect(canFloatPane(two, "b")).toBe(true);
+  });
+
+  it("always lets a floating pane dock back", () => {
+    const withFloat = win(layer("base", pane("a")), layer("f", pane("b"), true));
+    expect(canFloatPane(withFloat, "b")).toBe(true);
+  });
+
+  it("refuses panes outside the window", () => {
+    expect(canFloatPane(win(layer("base", pane("a"))), "zz")).toBe(false);
   });
 });
 
