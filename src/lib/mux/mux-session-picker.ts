@@ -1,10 +1,12 @@
 import { FuzzySuggestModal, type App } from "@lapis-notes/api";
 import type { MuxSessionChoice, MuxTarget } from "./mux-hosts";
 import type { MuxSessionSummary } from "./mux-types";
+import { describeSummary, summarizeActivity } from "./program-activity";
 
 export function describeMuxSession(session: MuxSessionSummary, host?: string): string {
   const windows = `${session.windowCount} window${session.windowCount === 1 ? "" : "s"}`;
-  const name = `${session.label || session.sessionId} (${windows})`;
+  const status = describeSummary(summarizeActivity(Object.values(session.programs ?? {})));
+  const name = `${session.label || session.sessionId} (${status ? `${windows}, ${status}` : windows})`;
   return host ? `${host} · ${name}` : name;
 }
 

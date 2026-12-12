@@ -85,6 +85,65 @@ export type MuxPane = {
   ownership: MuxOwnership;
   /** Cell size the controlling client set; letterboxes foreign panes. */
   size?: { cols: number; rows: number } | null;
+  /** What runs in the terminal and what it reports, once known (LPT-038). */
+  program?: MuxPaneProgram | null;
+};
+
+/**
+ * A process as the provider describes it. Rex reports the executable's file
+ * `name`, its resolved `path`, the `invokedPath` it was started through,
+ * `argv0`, and for interpreters the `script` they run (LPT-038).
+ */
+export type MuxProcess = {
+  name: string;
+  path?: string;
+  invokedPath?: string;
+  argv0?: string;
+  script?: string;
+};
+
+/** What a program says it is doing (OSC 7501). */
+export type MuxProgramState = "idle" | "working" | "done" | "blocked" | "error";
+
+/** What a blocked program waits for. */
+export type MuxBlockedKind = "permission" | "question" | "auth";
+
+/**
+ * One program status record. `title` and `message` come from the program:
+ * they are untrusted plain text and MUST NOT be rendered as markup.
+ */
+export type MuxStatusRecord = {
+  /** `""` for the root record; `/` separates a parent from a child. */
+  id: string;
+  state: MuxProgramState;
+  kind?: MuxBlockedKind;
+  /** Percent, 0..100. */
+  progress?: number;
+  app?: string;
+  /** `app`, or the nearest parent record's. */
+  effectiveApp?: string;
+  title?: string;
+  message?: string;
+  updatedAt: string;
+  /** The foreground process when the report arrived. */
+  owner?: { pid: number; name: string };
+};
+
+/** Provider-reported facts about one terminal's program (LPT-038). */
+export type MuxPaneProgram = {
+  /** Increases with every change; keep the highest version seen. */
+  version: number;
+  foreground?: MuxProcess;
+  /** The foreground process's ancestors, nearest first. */
+  ancestors?: MuxProcess[];
+  title?: string;
+  /** Root first, each parent before its children. */
+  statuses?: MuxStatusRecord[];
+  exit?: { exitCode: number; error?: string };
+  /** The provider has read the foreground process. */
+  processKnown?: boolean;
+  /** The provider's multiplexer cannot report program status. */
+  statusUnsupported?: boolean;
 };
 
 export type MuxSessionView = {
@@ -104,6 +163,8 @@ export type MuxSessionSummary = {
   label: string;
   windowCount: number;
   attachedClients?: number;
+  /** Known programs of the session's terminals by pane ID (LPT-040). */
+  programs?: Record<string, MuxPaneProgram>;
 };
 
 export type MuxViewChangedEvent = {
@@ -111,6 +172,12 @@ export type MuxViewChangedEvent = {
   revision: number;
   /** The provider destroyed the session. */
   closed?: boolean;
+  /**
+   * With `program`, one terminal's program changed. The event carries the
+   * whole new program; the layout did not change and needs no refetch.
+   */
+  paneId?: string;
+  program?: MuxPaneProgram | null;
 };
 
 export type MuxCreateSessionOptions = {

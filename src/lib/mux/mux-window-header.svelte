@@ -5,7 +5,11 @@
   import { tick } from "svelte";
   import { windowPaneIds } from "./mux-layout";
   import type { MuxRenderContext } from "./mux-render-context";
-  import type { MuxSessionSummary, MuxSessionView } from "./mux-types";
+  import type { MuxSessionSummary, MuxSessionView, MuxWindow } from "./mux-types";
+  import { resolveMuxApp } from "./app-registry";
+  import MuxAppIcon from "./mux-app-icon.svelte";
+  import MuxActivityIndicator from "./mux-activity.svelte";
+  import { describeSummary, summarizeActivity, windowActivity } from "./program-activity";
 
   let {
     context,
@@ -22,6 +26,22 @@
     view.label && view.label !== view.sessionId ? view.label : "Untitled session",
   );
   let sessions = $state<MuxSessionSummary[] | null>(null);
+  let stale = $derived(!context.store.client.available);
+  /** A window's icon is its focused terminal's application (LPT-041). */
+  function windowApp(window: MuxWindow) {
+    const paneId = window.focusedPaneId ?? windowPaneIds(window)[0];
+    return resolveMuxApp(paneId ? context.store.program(view.sessionId, paneId) : null);
+  }
+  function windowSummary(window: MuxWindow) {
+    return windowActivity(window, (paneId) => context.store.program(view.sessionId, paneId));
+  }
+  let sessionSummary = $derived(
+    summarizeActivity(
+      view.windows.flatMap((window) =>
+        windowPaneIds(window).map((paneId) => context.store.program(view.sessionId, paneId)),
+      ),
+    ),
+  );
   /** The inline session-name field: a new session, or renaming this one. */
   let naming = $state<"new" | "rename" | null>(null);
   let canRenameSession = $derived(Boolean(context.store.client.renameSession));
@@ -184,7 +204,10 @@
 
   function describe(session: MuxSessionSummary) {
     const label = session.label && session.label !== session.sessionId ? session.label : "Untitled session";
-    return { label, windows: `${session.windowCount} window${session.windowCount === 1 ? "" : "s"}` };
+    const windows = `${session.windowCount} window${session.windowCount === 1 ? "" : "s"}`;
+    const summary = summarizeActivity(Object.values(session.programs ?? {}));
+    const status = describeSummary(summary);
+    return { label, windows: status ? `${windows} · ${status}` : windows, summary };
   }
 </script>
 
@@ -224,6 +247,7 @@
           >
             <WorkspaceIcon name="gallery-vertical-end" />
             <span class="mux-window-session-label" data-testid="mux-session-label">{sessionLabel}</span>
+            <MuxActivityIndicator activity={sessionSummary.activity} appName={sessionLabel} {stale} />
             <WorkspaceIcon name="chevron-down" />
           </button>
         {/snippet}
@@ -253,6 +277,7 @@
                     </CommandView.ItemIcon>
                     <CommandView.ItemLabel>{text.label}</CommandView.ItemLabel>
                     <CommandView.ItemDescription>{text.windows}</CommandView.ItemDescription>
+                    <MuxActivityIndicator activity={text.summary.activity} appName={text.label} />
                   </CommandView.Item>
                 {/each}
               </CommandView.Group>
@@ -308,13 +333,15 @@
   >
     {#each view.windows as window (window.windowId)}
       {@const stacked = windowPaneIds(window).length > 1}
+      {@const app = windowApp(window)}
+      {@const summary = windowSummary(window)}
       <div
         class={["mux-window-tab-item", { "mux-window-tab-item--active": window.windowId === windowId }]}
       >
         {#if renamingWindow === window.windowId}
           <label class="mux-window-tab mux-window-tab--renaming">
             <span class={["mux-window-tab-glyph", { "mux-window-tab-glyph--stacked": stacked }]} aria-hidden="true">
-              <WorkspaceIcon name="terminal" />
+              <MuxAppIcon icon={app.icon} />
             </span>
             <input
               bind:this={windowInput}
@@ -350,10 +377,15 @@
             }
           }}
         >
-          <span class={["mux-window-tab-glyph", { "mux-window-tab-glyph--stacked": stacked }]} aria-hidden="true">
-            <WorkspaceIcon name="terminal" />
+          <span
+            class={["mux-window-tab-glyph", { "mux-window-tab-glyph--stacked": stacked }]}
+            aria-hidden="true"
+            data-app-id={app.appId}
+          >
+            <MuxAppIcon icon={app.icon} />
           </span>
           <span class="mux-window-tab-label" {@attach trackOverflow}>{window.label}</span>
+          <MuxActivityIndicator activity={summary.activity} appName={app.name} {stale} />
         </button>
         <!-- A tablist may only own tabs, so the pointer-only close control is
              hidden from assistive tech; the tab itself closes with Delete. -->

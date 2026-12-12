@@ -18,6 +18,7 @@ import type {
   MuxOwnership,
   MuxPane,
   MuxPaneKind,
+  MuxPaneProgram,
   MuxRect,
   MuxSessionView,
   MuxViewChangedEvent,
@@ -83,6 +84,18 @@ export type FakeMuxControl = {
   mutate(sessionId: string, change: (view: MuxSessionView) => void): void;
   /** Emit a revision event without changing state, e.g. a replayed event. */
   emitRevision(sessionId: string, revision: number): void;
+  /**
+   * Set a pane's program as a provider would after a process or status
+   * event, and emit one pane program event without a layout revision
+   * (LPT-038). Without `version`, the next version is used.
+   */
+  setProgram(
+    sessionId: string,
+    paneId: string,
+    program: (Omit<MuxPaneProgram, "version"> & { version?: number }) | null,
+  ): MuxPaneProgram | null;
+  /** Emit a pane program event without changing provider state. */
+  emitProgram(sessionId: string, paneId: string, program: MuxPaneProgram | null): void;
   /** The pane's process exits; the provider drops the pane. */
   exitPane(sessionId: string, paneId: string, code?: number | null): void;
   closeSession(sessionId: string): void;
@@ -142,6 +155,7 @@ export function createFakeMuxTerminalClient(
   let available = true;
   let reason: string | null = null;
   let counter = 1;
+  let programVersion = 1;
   const nextId = (prefix: string) => `${prefix}-${counter++}`;
   const encoder = new TextEncoder();
 
@@ -318,11 +332,19 @@ export function createFakeMuxTerminalClient(
     },
     async listSessions() {
       await record("listSessions", {});
-      return [...sessions.values()].map((view) => ({
-        sessionId: view.sessionId,
-        label: view.label,
-        windowCount: view.windows.length,
-      }));
+      return [...sessions.values()].map((view) => {
+        const programs = Object.fromEntries(
+          Object.values(view.panes).flatMap((pane) =>
+            pane.program ? [[pane.paneId, clone(pane.program)]] : [],
+          ),
+        );
+        return {
+          sessionId: view.sessionId,
+          label: view.label,
+          windowCount: view.windows.length,
+          ...(Object.keys(programs).length ? { programs } : {}),
+        };
+      });
     },
     async createSession(options = {}) {
       await record("createSession", options);
@@ -646,6 +668,22 @@ export function createFakeMuxTerminalClient(
     },
     emitRevision(sessionId, revision) {
       emitView({ sessionId, revision });
+    },
+    setProgram(sessionId, paneId, program) {
+      const view = requireSession(sessionId);
+      const pane = view.panes[paneId];
+      if (!pane) throw new Error(`Pane ${paneId} is unavailable`);
+      const next = program
+        ? { ...program, version: program.version ?? ++programVersion }
+        : null;
+      if (next && next.version > programVersion) programVersion = next.version;
+      pane.program = next;
+      emitView({ sessionId, revision: view.revision, paneId, program: clone(next) });
+      return clone(next);
+    },
+    emitProgram(sessionId, paneId, program) {
+      const view = requireSession(sessionId);
+      emitView({ sessionId, revision: view.revision, paneId, program: clone(program) });
     },
     exitPane(sessionId, paneId, code = 0) {
       const view = requireSession(sessionId);
