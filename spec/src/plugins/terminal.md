@@ -159,3 +159,5 @@ npm, runtime and manifest versions must match.
 Attached views report whether their host supports reordering and cross-session tab moves (LPT-044).
 
 Release 0.10.0 ships the shared workspace, palette, activity, terminal appearance, Rex tab moves and the lapis-rex skill. It supports the Server API 0.13 cohort.
+
+The hosted catalog includes a Specification sidebar entry that embeds the bundled mdBook. The README links the catalog, book and verification evidence and documents the public plugin entry points.

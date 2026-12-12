@@ -11,7 +11,9 @@ const preview: Preview = {
   parameters: {
     layout: "fullscreen",
     a11y: { test: "error" },
-    options: { storySort: { order: ["Plugins", ["Terminal", ["Rex"]]] } },
+    options: {
+      storySort: { order: ["Specification", "Plugins", ["Terminal", ["Rex"]]] },
+    },
   },
   globalTypes: {
     colorMode: {
@@ -33,7 +35,10 @@ const preview: Preview = {
         "data-ui-catalog-full-viewport",
         context.parameters.layout === "fullscreen",
       );
-      document.documentElement.classList.toggle("dark", context.globals.colorMode === "dark");
+      document.documentElement.classList.toggle(
+        "dark",
+        context.globals.colorMode === "dark",
+      );
       document.documentElement.dataset.uiTheme = "lapis";
       return story();
     },

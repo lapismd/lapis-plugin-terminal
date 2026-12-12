@@ -30,14 +30,15 @@
     "spec:validate": "node scripts/dependency-automation/spec-policy.mjs validate",
     "test:browser": "vitest run --config vitest.browser.config.ts",
     "test:storybook": "vitest run --project storybook",
-    "storybook": "storybook dev --port 6047 --no-open",
-    "build-storybook": "storybook build --output-dir storybook-static",
+    "storybook": "pnpm spec:build && storybook dev --port 6047 --no-open",
+    "build-storybook": "pnpm spec:build && storybook build --output-dir storybook-static",
     "patch:ghostty": "node scripts/regenerate-ghostty-patch.mjs",
     "test:package": "pnpm build && vitest run --config vitest.packaged.config.ts",
     "changeset": "changeset",
     "release:version": "node scripts/dependency-automation/version.mjs",
     "test:automation": "node --test scripts/dependency-automation/*.test.mjs",
-    "check:dependency-intake": "node scripts/dependency-automation/check-source-intake.mjs"
+    "check:dependency-intake": "node scripts/dependency-automation/check-source-intake.mjs",
+    "check:pages": "node scripts/check-storybook-pages.mjs"
   },
   "files": [
     "dist",

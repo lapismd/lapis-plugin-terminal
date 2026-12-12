@@ -7,6 +7,7 @@ import { storybookDedupe, storybookOptimizeDeps } from "../storybook-vite";
 const config: StorybookConfig = {
   framework: "@storybook/svelte-vite",
   stories: ["../src/**/*.stories.ts"],
+  staticDirs: [{ from: "../spec/book", to: "/spec" }],
   addons: ["@storybook/addon-a11y", "@storybook/addon-vitest"],
   core: { disableTelemetry: true },
   viteFinal: async (config) => {
