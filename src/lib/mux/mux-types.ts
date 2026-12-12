@@ -272,6 +272,8 @@ export type TerminalMuxClient = {
   view(sessionId: string): Promise<MuxSessionView>;
   onViewChanged(listener: (event: MuxViewChangedEvent) => void): () => void;
   newWindow(request: { sessionId: string; label?: string }): Promise<{ windowId: string }>;
+  /** Move before an anchor, or append. Source and destination belong to this provider. */
+  moveWindow?(request: { sessionId: string; windowId: string; toSessionId: string; beforeWindowId?: string }): Promise<void>;
   closeWindow(request: { sessionId: string; windowId: string }): Promise<void>;
   /**
    * Optional. Rename a session. The provider trims the label; an empty label

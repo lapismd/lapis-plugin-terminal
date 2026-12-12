@@ -48,6 +48,7 @@ export class MuxWorkspace {
   #stopStore: (() => void) | null = null;
   #leaves = new Map<string, Set<MuxWindowLeaf>>();
   #opening = new Map<string, Promise<void>>();
+  #transferring = new Map<MuxWindowLeaf, string>();
   #openAll = new Set<string>();
   #pendingDetach = new Set<string>();
 
@@ -122,6 +123,29 @@ export class MuxWorkspace {
       ...(settings.cwd && !this.hostId ? { cwd: settings.cwd } : {}),
     });
     return this.attachSession(created.sessionId, origin);
+  }
+
+  /** Keep the originating leaf alive while updates remove the last source window. */
+  async transferWindow(origin: MuxWindowLeaf, destination: string): Promise<void> {
+    const store = this.store();
+    if (!store?.client.moveWindow || this.#transferring.has(origin)) return;
+    const {sessionId, windowId} = origin.muxState;
+    if (sessionId === destination) return;
+    this.#transferring.set(origin, destination);
+    try {
+      await store.ensureAttached(destination);
+      await store.client.moveWindow({sessionId, windowId, toSessionId: destination});
+      await store.resync(destination);
+      if (this.#store === store && (this.host.workspaceTabs() || this.leavesOf(sessionId).includes(origin)))
+        await this.revealWindow(destination, windowId, origin);
+    } finally {
+      this.#transferring.delete(origin);
+      if (this.#store === store) {
+        if (this.leavesOf(sessionId).length) await store.resync(sessionId);
+        const destinationInUse = this.#leaves.has(destination) || [...this.#transferring.values()].includes(destination);
+        if (!destinationInUse && store.isAttached(destination)) this.#release(destination);
+      }
+    }
   }
 
   /** Reveal the leaf showing `windowId`, opening one when none does. */
@@ -276,6 +300,7 @@ export class MuxWorkspace {
         view.activeWindowId !== previous.activeWindowId;
       let changed = false;
       for (const leaf of leaves) {
+        if (this.#transferring.has(leaf)) continue;
         const id = leaf.muxState.windowId;
         const oldTitle = muxWindowTitle(previous, id);
         if (!nextId) leaf.close();
