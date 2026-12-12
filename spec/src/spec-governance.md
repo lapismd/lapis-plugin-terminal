@@ -130,4 +130,4 @@ The release package includes the lapis-rex guide and the skill content generated
 
 Restore tests cover both legacy start keys and newly opened tabs: an explicit start request belongs only to the live terminal owner (LPT-045).
 
-Window move qualification exercises the host capability flag, the last-window transfer through the workspace coordinator, and palette reordering and transfer in the standalone Rex story.
+Window move qualification exercises the capability reported at status, attach and refresh, the last-window transfer through the workspace coordinator, and palette reordering and transfer in the standalone Rex story.

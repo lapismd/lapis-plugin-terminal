@@ -80,7 +80,7 @@ export type MuxValue =
     }
   | { kind: "sessions"; sessions: unknown[] }
   | { kind: "session"; session: unknown }
-  | { kind: "view"; view: unknown }
+  | { kind: "view"; view: unknown; window_moves?: boolean }
   | { kind: "window"; window_id: string }
   | { kind: "pane"; pane_id: string }
   | { kind: "done" };
