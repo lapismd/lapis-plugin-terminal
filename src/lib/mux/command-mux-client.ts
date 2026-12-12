@@ -161,17 +161,23 @@ export function createCommandMuxClient(
   const emitOutput = (stream: string, bytes: Uint8Array) => each(outputListeners, stream, bytes);
   const emitExit = (stream: string, code: number | null) => each(exitListeners, stream, code);
 
+  let receivedViewCapability = false;
+  const moveWindow: NonNullable<TerminalMuxClient["moveWindow"]> = (request) =>
+    done({
+      kind: "move_window",
+      session_id: request.sessionId,
+      window_id: request.windowId,
+      to_session_id: request.toSessionId,
+      before_window_id: request.beforeWindowId ?? null,
+    });
+
   function probe(): Promise<void> {
     if (enabled !== null || !gate()) return Promise.resolve();
     probing ??= call({ kind: "status" })
       .then((value) => {
         const status = expect(value, "status");
         enabled = status.available;
-        if (status.window_moves) {
-          mux.moveWindow = ({ sessionId, windowId, toSessionId, beforeWindowId }) =>
-            done({ kind: "move_window", session_id: sessionId, window_id: windowId,
-              to_session_id: toSessionId, before_window_id: beforeWindowId ?? null });
-        }
+        if (status.window_moves && !receivedViewCapability) mux.moveWindow = moveWindow;
         location = status.location ?? null;
         providerHostId = status.host_id ?? null;
         if (enabled) options.changed?.();
@@ -206,7 +212,13 @@ export function createCommandMuxClient(
   }
 
   async function view(command: MuxCommand): Promise<MuxSessionView> {
-    return track(expect(await call(command), "view").view as MuxSessionView);
+    const reply = expect(await call(command), "view");
+    if (reply.window_moves !== undefined) {
+      receivedViewCapability = true;
+      if (reply.window_moves) mux.moveWindow = moveWindow;
+      else delete mux.moveWindow;
+    }
+    return track(reply.view as MuxSessionView);
   }
 
   /** Replays a pane's screen from cursor 0, then follows live output. */

@@ -160,4 +160,4 @@ client (LPT-045 to LPT-048) and widens the host peer cohorts.
 A restored leaf waits for Start because start requests are transient (LPT-045).
 npm, runtime and manifest versions must match.
 
-Compatible providers support palette tab reordering and transfers between sessions on one host (LPT-044).
+Attached views report whether their host supports reordering and cross-session tab moves (LPT-044).

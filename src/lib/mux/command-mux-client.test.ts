@@ -161,6 +161,21 @@ describe("command transport mux client (LPT-044)", () => {
     expect(fake.commands.at(-1)).toEqual({kind:"move_window", session_id:"s", window_id:"w", to_session_id:"t", before_window_id:null});
   });
 
+  it("updates move commands after attach and after a host changes", async () => {
+    const fake = fakeTransport((command) => {
+      if (command.kind === "attach" || command.kind === "view")
+        return { kind: "view", view: VIEW, window_moves: command.kind === "attach" };
+      return replies(command);
+    });
+    const client = createCommandMuxClient(fake.transport);
+    await client.probe();
+    expect(client.mux.moveWindow).toBeUndefined();
+    await client.mux.attach("s1");
+    expect(client.mux.moveWindow).toBeTypeOf("function");
+    await client.mux.view("s1");
+    expect(client.mux.moveWindow).toBeUndefined();
+  });
+
   it("learns availability, location and host ID from status", async () => {
     const fake = fakeTransport(replies);
     const changed = vi.fn();
