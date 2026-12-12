@@ -222,9 +222,9 @@
     const key = binding.key === " " ? "Space" : binding.key;
     const labels = {
       Mod: mac ? "⌘" : "Ctrl+",
-      Ctrl: "Ctrl+",
+      Ctrl: mac ? "⌃" : "Ctrl+",
       Meta: mac ? "⌘" : "Meta+",
-      Alt: "Alt+",
+      Alt: mac ? "⌥" : "Alt+",
       Shift: mac ? "⇧" : "Shift+",
     };
     return binding.modifiers.map((modifier) => labels[modifier]).join("") +

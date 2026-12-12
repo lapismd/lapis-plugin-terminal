@@ -254,11 +254,14 @@
   }
   .binding-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, max-content) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 8px 6px;
     padding: 12px 8px;
     min-width: 0;
+  }
+  .binding-row.recording {
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content) auto auto;
   }
   .binding-command {
     grid-column: 1;

@@ -166,11 +166,14 @@ export const ShortcutRegistration: Story = {
     const input = await ui.findByRole("combobox", { name: /Search commands/ });
     await userEvent.type(input, "Show Activity");
     await userEvent.keyboard(`{${mod}>}{Enter}{/${mod}}`);
+    await userEvent.click(await ui.findByRole("button", { name: "Add shortcut" }));
     const recorder = await ui.findByRole("button", { name: /Press hotkey/ });
     expect(recorder).toHaveFocus();
     await userEvent.keyboard(`{${mod}>}{Shift>}Y{/Shift}{/${mod}}`);
     expect(recorder).toHaveTextContent("Y");
     await userEvent.keyboard("{Enter}");
+    await ui.findByRole("button", { name: "Add shortcut" });
+    await userEvent.click(ui.getByRole("button", { name: "Back to commands" }));
     await waitFor(() =>
       expect(ui.getByRole("option", { name: /Show Activity/ })).toHaveTextContent("Y"),
     );
@@ -233,12 +236,18 @@ async function checkKeybindingEditor(canvasElement: HTMLElement, pluginId: strin
     const promptWidth = ui.getByRole("dialog").getBoundingClientRect().width;
     await userEvent.type(search, "Decrease Font Size");
     await userEvent.keyboard(mac ? "{Meta>}{Enter}{/Meta}" : "{Control>}{Enter}{/Control}");
-    const toggle = await ui.findByRole("button", { name: /Press hotkey/ });
+    const add = await ui.findByRole("button", { name: "Add shortcut" });
+    expect(add).toHaveFocus();
+    expect(ui.queryByRole("button", { name: /Press hotkey/ })).toBeNull();
     expect(ui.getByRole("dialog").getBoundingClientRect().width).toBe(promptWidth);
-    return toggle;
+  };
+  const startCapture = async () => {
+    await userEvent.click(ui.getByRole("button", { name: "Add shortcut" }));
+    return ui.findByRole("button", { name: /Press hotkey/ });
   };
   await userEvent.click(trigger);
-  const recorder = await openEditor();
+  await openEditor();
+  const recorder = await startCapture();
   const dialog = ui.getByRole("dialog");
   const row = ui.getByRole("group", { name: "Decrease Font Size" });
   const save = within(row).getByRole("button", { name: "Save binding" });
@@ -249,49 +258,51 @@ async function checkKeybindingEditor(canvasElement: HTMLElement, pluginId: strin
   expect(back.getBoundingClientRect().right).toBeLessThan(ui.getByRole("heading", { name: "Change keybinding" }).getBoundingClientRect().left);
   expect(getComputedStyle(back).borderRadius).toMatch(/50%|999/);
   expect(recorder).toHaveFocus();
-  expect(recorder).toHaveAttribute("aria-pressed", "true");
   expect(bindingLabelContrast(recorder, dialog)).toBeGreaterThanOrEqual(4.5);
   expect(bindingLabelContrast(save, dialog)).toBeGreaterThanOrEqual(4.5);
   expect(save).toBeDisabled();
-  await userEvent.keyboard("{Control>}x{/Control}");
-  expect(recorder).toHaveTextContent("X");
+  await userEvent.keyboard("{Control>}{Alt>}x{/Alt}{/Control}");
+  expect(recorder).toHaveTextContent(mac ? "⌃⌥X" : "Ctrl+Alt+X");
   // Moving focus within the editor must not stop an armed recorder.
   await userEvent.tab();
   expect(save).toHaveFocus();
   await userEvent.keyboard("{Control>}{Shift>}Y{/Shift}{/Control}");
-  const label = mac ? "Ctrl+⇧Y" : "Ctrl+Shift+Y";
+  const label = mac ? "⌃⇧Y" : "Ctrl+Shift+Y";
   expect(recorder).toHaveTextContent(label);
   expect(save).toBeEnabled();
   expect(bindingLabelContrast(save, dialog)).toBeGreaterThanOrEqual(4.5);
   await userEvent.click(recorder);
-  expect(recorder).toHaveAttribute("aria-pressed", "false");
-  await userEvent.keyboard("{Control>}z{/Control}");
-  expect(recorder).toHaveTextContent(label);
-  await userEvent.click(recorder);
-  expect(recorder).toHaveAttribute("aria-pressed", "true");
   await userEvent.keyboard("{Control>}z{/Control}");
   expect(recorder).toHaveTextContent("Z");
   expect(app.commands.isHotkeyCustomized(id)).toBe(false);
-  await userEvent.click(back);
-  expect(app.commands.isHotkeyCustomized(id)).toBe(false);
-
-  await openEditor();
+  await userEvent.click(cancel);
+  const add = await ui.findByRole("button", { name: "Add shortcut" });
+  expect(add).toHaveFocus();
   await userEvent.keyboard("{Control>}k{/Control}");
-  await userEvent.click(ui.getByRole("button", { name: "Cancel" }));
+  expect(ui.queryByRole("button", { name: /Press hotkey/ })).toBeNull();
+  expect(app.commands.isHotkeyCustomized(id)).toBe(false);
+  await startCapture();
+  expect(ui.getByRole("button", { name: "Save binding" })).toBeDisabled();
+  await userEvent.keyboard("{Control>}k{/Control}");
+  await userEvent.click(back);
   expect(app.commands.isHotkeyCustomized(id)).toBe(false);
 
   const original: Hotkey[] = [{ modifiers: ["Alt"], key: "A" }, { modifiers: ["Shift"], key: "B" }];
   await app.commands.setHotkeys(id, original);
   await openEditor();
-  expect(ui.getByRole("button", { name: "Remove Alt+A binding" })).toBeVisible();
+  expect(ui.getByRole("button", { name: mac ? "Remove ⌥A binding" : "Remove Alt+A binding" })).toBeVisible();
+  await startCapture();
   await userEvent.keyboard("{Control>}z{/Control}{Escape}");
+  expect(ui.getByRole("button", { name: "Add shortcut" })).toHaveFocus();
   expect(app.commands.getEffectiveHotkeys(id)).toEqual(original);
-  const edit = await openEditor();
+  const edit = await startCapture();
   await userEvent.keyboard("{Control>}x{/Control}{Control>}{Shift>}Y{/Shift}{/Control}");
   expect(edit).toHaveTextContent(label);
   expect(app.commands.getEffectiveHotkeys(id)).toEqual(original);
   await userEvent.tab();
   await userEvent.keyboard("{Enter}");
+  expect(await ui.findByRole("button", { name: "Add shortcut" })).toHaveFocus();
+  await userEvent.click(ui.getByRole("button", { name: "Back to commands" }));
   await waitFor(() => expect(ui.getByRole("option", { name: /Decrease Font Size/ })).toHaveTextContent(label));
   expect(app.commands.getEffectiveHotkeys(id)).toEqual([...original, { modifiers: [mac ? "Ctrl" : "Mod", "Shift"], key: "Y" }]);
   await openEditor();
@@ -301,7 +312,8 @@ async function checkKeybindingEditor(canvasElement: HTMLElement, pluginId: strin
   expect(app.commands.getEffectiveHotkeys(id)).toEqual(original);
   expect(ui.queryByRole("button", { name: "Remove " + label + " binding" })).toBeNull();
   const finalRow = ui.getByRole("group", { name: "Decrease Font Size" });
-  const finalRecorder = within(finalRow).getByRole("button", { name: /Press hotkey/ });
+  await waitFor(() => expect(ui.getByRole("button", { name: "Add shortcut" })).toHaveFocus());
+  const finalRecorder = await startCapture();
   await waitFor(() => expect(finalRecorder).toHaveFocus());
   const title = within(finalRow).getByText("Decrease Font Size");
   expect(title.getBoundingClientRect().right).toBeLessThan(finalRecorder.getBoundingClientRect().left);
@@ -329,6 +341,8 @@ async function checkKeybindingEditor(canvasElement: HTMLElement, pluginId: strin
     expect(rect.bottom).toBeLessThanOrEqual(bounds.bottom);
     expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth + 1);
   }
+  await userEvent.click(within(finalRow).getByRole("button", { name: "Cancel" }));
+  expect(within(finalRow).getByRole("button", { name: "Add shortcut" })).toHaveFocus();
 }
 
 export const TerminalKeybindingEditor: Story = {
