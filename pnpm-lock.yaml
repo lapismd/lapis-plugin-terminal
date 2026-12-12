@@ -17,8 +17,8 @@ importers:
         specifier: 3.0.3
         version: 3.0.3
       '@lapis-notes/api':
-        specifier: 0.12.0
-        version: 0.12.0(88aa02131cc2c8db7898bbeb3e76aa24)
+        specifier: 0.13.0
+        version: 0.13.0(88aa02131cc2c8db7898bbeb3e76aa24)
       '@lapis-notes/ui':
         specifier: 0.2.11
         version: 0.2.11(@internationalized/date@3.12.4)(@lapismd/design-core@0.16.0(svelte@5.56.10)(tailwindcss@4.3.5))(svelte@5.56.10)
@@ -896,8 +896,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@lapis-notes/api@0.12.0':
-    resolution: {integrity: sha512-276x+vGGrU4nmFruVgg6YI7roGfdSeVKKHMacdmwh6r1oMEUBn51S7MTR0NYlljZlL2SKjzBc3leRqSBQOBOjA==}
+  '@lapis-notes/api@0.13.0':
+    resolution: {integrity: sha512-LV90CveuhxDZAn9VbIktVpePv9xO8qO3zUOOjdLqIU7J3h19ulHUCq9DY/m5AOyoEJBL/KU/E8GBY5oA0ShR1A==}
     peerDependencies:
       '@codemirror/autocomplete': ^6.18.6
       '@codemirror/commands': ^6.8.1
@@ -4616,7 +4616,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.5.5
 
-  '@lapis-notes/api@0.12.0(88aa02131cc2c8db7898bbeb3e76aa24)':
+  '@lapis-notes/api@0.13.0(88aa02131cc2c8db7898bbeb3e76aa24)':
     dependencies:
       '@codemirror/autocomplete': 6.20.4
       '@codemirror/commands': 6.11.1
