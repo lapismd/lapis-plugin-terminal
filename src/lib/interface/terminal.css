@@ -245,39 +245,69 @@
   .activity-row span small {
     display: block;
   }
-  .binding-editor {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    min-width: 0;
+  .binding-heading {
+    justify-content: flex-start;
     gap: 8px;
-    padding: 12px;
+  }
+  .binding-heading button {
+    border-radius: 50%;
+  }
+  .binding-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 6px;
+    padding: 12px 8px;
+    min-width: 0;
+  }
+  .binding-row.recording {
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content) auto auto;
+  }
+  .binding-command {
+    grid-column: 1;
+    min-width: 0;
+    font-weight: 500;
     overflow-wrap: anywhere;
   }
-  .binding-field {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) fit-content(50%);
-    gap: 8px;
-    height: auto;
-    min-height: 40px;
-    padding: 4px 4px 4px 10px;
-    --ui-workspace-icon-size: 16px;
-  }
-  .binding-field > button {
-    height: auto;
-    min-height: 32px;
-    white-space: normal;
-  }
-  .binding-actions {
+  .binding-chips {
+    grid-column: 1 / -1;
     display: flex;
-    align-items: center;
     flex-wrap: wrap;
+    align-items: center;
     gap: 4px;
+    min-width: 0;
   }
-  .binding-actions [data-variant="secondary"]:disabled {
+  .binding-chip {
+    display: inline-flex;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    align-items: center;
+    gap: 3px;
+    padding-inline: 7px 3px;
+    border-radius: var(--ui-workspace-radius-small, 5px);
+    background: var(--ui-workspace-muted, var(--wash));
+    font-weight: 600;
+  }
+  .binding-chip button {
+    width: 18px;
+    height: 24px;
+    padding: 0;
+    --ui-workspace-icon-size: 13px;
+  }
+  .binding-recorder {
+    max-width: 10rem;
+    min-width: 0;
+    min-height: 32px;
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .binding-save:enabled:is(:hover, :focus-visible) {
+    background: var(--ui-button-background, var(--primary));
+    color: var(--ui-button-foreground, var(--primary-foreground));
+  }
+  .binding-save:disabled {
     opacity: 0.8;
-  }
-  .binding-actions > :last-child {
-    margin-inline-start: auto;
   }
   .activity-list {
     padding: 4px 7px 7px;

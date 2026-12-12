@@ -33,7 +33,7 @@
   } from "../mux/mux-hosts";
   import { interfaceCommands } from "./terminal-interface";
   import { Input } from "@lapismd/design-core/shadcn/input";
-  import * as InputGroup from "@lapismd/design-core/shadcn/input-group";
+  import HotkeyEditor from "./HotkeyEditor.svelte";
   import * as Dialog from "@lapismd/design-core/shadcn/dialog";
   import * as Popover from "@lapismd/design-core/shadcn/popover";
   import { REX_HOSTS_SECTION_ID } from "../register-rex-hosts-settings";
@@ -216,18 +216,15 @@
     return () => cancelAnimationFrame(frame);
   });
   let bindingId = $state("");
-  let draftBinding = $state<Hotkey | null>(null);
-  let recorder = $state<HTMLButtonElement | null>(null);
-  let savingBinding = $state(false);
   let previous: HTMLElement | null = null;
   const mac = /mac/i.test(navigator.platform);
   function formatBinding(binding: Hotkey) {
     const key = binding.key === " " ? "Space" : binding.key;
     const labels = {
       Mod: mac ? "⌘" : "Ctrl+",
-      Ctrl: "Ctrl+",
+      Ctrl: mac ? "⌃" : "Ctrl+",
       Meta: mac ? "⌘" : "Meta+",
-      Alt: "Alt+",
+      Alt: mac ? "⌥" : "Alt+",
       Shift: mac ? "⇧" : "Shift+",
     };
     return binding.modifiers.map((modifier) => labels[modifier]).join("") +
@@ -556,51 +553,11 @@
   function startBinding(id: string) {
     if (!interfaceCommands.some((a) => a.id === id)) return;
     bindingId = id;
-    draftBinding = null;
     open("binding");
-  }
-  async function saveBinding(bindings: Hotkey[]) {
-    if (savingBinding) return;
-    const target = recorder;
-    savingBinding = true;
-    try {
-      await plugin.app.commands.setHotkeys(plugin.id + ":" + bindingId, bindings);
-      if (target === recorder) open("palette");
-    } catch (error) {
-      report(error);
-    } finally {
-      savingBinding = false;
-    }
-  }
-  function capture(event: KeyboardEvent) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      if (!savingBinding) open("palette");
-      return;
-    }
-    if (event.target !== recorder) return;
-    if (event.key === "Tab" && !event.metaKey && !event.ctrlKey && !event.altKey) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (savingBinding || event.repeat) return;
-    const modifiers: Hotkey["modifiers"] = [];
-    if (event.ctrlKey) modifiers.push(mac ? "Ctrl" : "Mod");
-    if (event.metaKey) modifiers.push(mac ? "Mod" : "Meta");
-    if (event.altKey) modifiers.push("Alt");
-    if (event.shiftKey) modifiers.push("Shift");
-    if (!modifiers.length && event.key === "Enter" && draftBinding) {
-      void saveBinding([draftBinding]);
-    } else if (!["Meta", "OS", "Control", "Alt", "Shift"].includes(event.key)) {
-      draftBinding = { modifiers, key: event.key };
-    }
   }
   function handleKey(event: KeyboardEvent) {
     if (event.isComposing || event.defaultPrevented) return;
-    if (panel === "binding") {
-      capture(event);
-      return;
-    }
+    if (panel === "binding") return;
     if (
       panel &&
       event.key === "Escape" &&
@@ -956,33 +913,15 @@
               <p>Type a new {panel === "rename-tab" ? "tab" : "session"} name</p>
             </form>
           {:else if panel === "binding"}
-            {@const label = interfaceCommands.find((command) => command.id === bindingId)?.label}
-            {@const current = hint(bindingId)}
-            <div class="panel-heading"><h2>Change keybinding</h2></div>
-            <div class="binding-editor">
-              <InputGroup.Root class="binding-field" aria-label={label}>
-                <WorkspaceIcon name="keyboard" />
-                <span>{label}</span>
-                <Button
-                  size="sm"
-                  bind:ref={recorder}
-                  {@attach autofocus}
-                  aria-label={draftBinding ? "Shortcut: " + formatBinding(draftBinding) : "Press hotkey for " + label}
-                >{draftBinding ? formatBinding(draftBinding) : "Press hotkey"}</Button>
-              </InputGroup.Root>
-              <div>Current bindings <span>{current || "None"}</span></div>
-              <div class="binding-actions">
-                <Button size="sm" variant="secondary"
-                  disabled={!draftBinding || savingBinding}
-                  onclick={() => draftBinding && saveBinding([draftBinding])}>Save binding</Button>
-                <Button variant="ghost" size="sm" disabled={savingBinding}
-                  onclick={() => open("palette")}>Cancel</Button>
-                <Button variant="ghost" size="icon-sm" aria-label="Remove binding" title="Remove binding"
-                  disabled={!current || savingBinding} onclick={() => saveBinding([])}>
-                  <WorkspaceIcon name="trash-2" />
-                </Button>
-              </div>
-            </div>
+            <HotkeyEditor
+              commands={plugin.app.commands}
+              commandId={plugin.id + ":" + bindingId}
+              label={interfaceCommands.find((command) => command.id === bindingId)!.label}
+              {formatBinding}
+              {mac}
+              back={() => open("palette")}
+              {report}
+            />
           {:else}
             {#key panel}<Picker
                 title={panel === "cursor"
