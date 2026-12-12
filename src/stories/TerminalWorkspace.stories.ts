@@ -243,7 +243,8 @@ async function checkKeybindingEditor(canvasElement: HTMLElement, pluginId: strin
   const row = ui.getByRole("group", { name: "Decrease Font Size" });
   const save = within(row).getByRole("button", { name: "Save binding" });
   const back = ui.getByRole("button", { name: "Back to commands" });
-  expect(ui.queryByRole("button", { name: "Cancel" })).toBeNull();
+  const cancel = within(row).getByRole("button", { name: "Cancel" });
+  expect(cancel.textContent?.trim()).toBe("");
   expect(save.textContent?.trim()).toBe("");
   expect(back.getBoundingClientRect().right).toBeLessThan(ui.getByRole("heading", { name: "Change keybinding" }).getBoundingClientRect().left);
   expect(getComputedStyle(back).borderRadius).toMatch(/50%|999/);
@@ -274,6 +275,11 @@ async function checkKeybindingEditor(canvasElement: HTMLElement, pluginId: strin
   await userEvent.click(back);
   expect(app.commands.isHotkeyCustomized(id)).toBe(false);
 
+  await openEditor();
+  await userEvent.keyboard("{Control>}k{/Control}");
+  await userEvent.click(ui.getByRole("button", { name: "Cancel" }));
+  expect(app.commands.isHotkeyCustomized(id)).toBe(false);
+
   const original: Hotkey[] = [{ modifiers: ["Alt"], key: "A" }, { modifiers: ["Shift"], key: "B" }];
   await app.commands.setHotkeys(id, original);
   await openEditor();
@@ -299,12 +305,25 @@ async function checkKeybindingEditor(canvasElement: HTMLElement, pluginId: strin
   await waitFor(() => expect(finalRecorder).toHaveFocus());
   const title = within(finalRow).getByText("Decrease Font Size");
   expect(title.getBoundingClientRect().right).toBeLessThan(finalRecorder.getBoundingClientRect().left);
+  const chips = within(finalRow).getByRole("group", { name: "Current bindings" });
+  expect(chips.scrollWidth).toBeLessThanOrEqual(chips.clientWidth + 1);
   const bounds = ui.getByRole("dialog").getBoundingClientRect();
   const captureRect = finalRecorder.getBoundingClientRect();
   const center = captureRect.top + captureRect.height / 2;
+  expect(chips.getBoundingClientRect().bottom).toBeLessThanOrEqual(captureRect.top);
+  const titleRect = title.getBoundingClientRect();
+  expect(chips.getBoundingClientRect().bottom).toBeLessThanOrEqual(titleRect.top);
+  expect(chips.getBoundingClientRect().left).toBeCloseTo(titleRect.left, 0);
+  expect(titleRect.top + titleRect.height / 2).toBeCloseTo(center, 0);
+  const saveRect = within(finalRow).getByRole("button", { name: "Save binding" }).getBoundingClientRect();
+  const cancelRect = within(finalRow).getByRole("button", { name: "Cancel" }).getBoundingClientRect();
+  expect(cancelRect.left).toBeGreaterThanOrEqual(saveRect.right);
+  expect(chips.getBoundingClientRect().right).toBeCloseTo(cancelRect.right, 0);
+  expect(cancelRect.top + cancelRect.height / 2).toBeCloseTo(center, 0);
+  expect(saveRect.top + saveRect.height / 2).toBeCloseTo(center, 0);
   for (const element of [title, ...within(finalRow).getAllByRole("button")]) {
     const rect = element.getBoundingClientRect();
-    expect(rect.top + rect.height / 2).toBeCloseTo(center, 0);
+    expect(rect.top).toBeGreaterThanOrEqual(bounds.top);
     expect(rect.left).toBeGreaterThanOrEqual(bounds.left);
     expect(rect.right).toBeLessThanOrEqual(bounds.right);
     expect(rect.bottom).toBeLessThanOrEqual(bounds.bottom);

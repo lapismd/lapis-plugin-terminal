@@ -85,7 +85,6 @@
   <h2>Change keybinding</h2>
 </header>
 <div class="binding-row" role="group" aria-label={label}>
-  <strong class="binding-command">{label}</strong>
   {#if bindings.length}
     <div class="binding-chips" role="group" aria-label="Current bindings">
       {#each bindings as binding}
@@ -100,6 +99,7 @@
   {:else}
     <span class="sr-only">No current bindings</span>
   {/if}
+  <strong class="binding-command">{label}</strong>
   <Button class="binding-recorder" size="sm" variant={recording ? "default" : "outline"}
     bind:ref={recorder} aria-pressed={recording} aria-label={"Press hotkey for " + label}
     disabled={writing} onclick={() => (recording = !recording)}>
@@ -109,4 +109,6 @@
     title="Save binding" disabled={!draft || writing} onclick={() => draft && update(draft, "add")}>
     <WorkspaceIcon name="check" />
   </Button>
+  <Button size="icon-sm" variant="ghost" aria-label="Cancel" title="Cancel"
+    disabled={writing} onclick={back}><WorkspaceIcon name="x" /></Button>
 </div>
