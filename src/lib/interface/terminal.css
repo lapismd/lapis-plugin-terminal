@@ -245,10 +245,6 @@
   .activity-row span small {
     display: block;
   }
-  :scope .command-dialog.binding-dialog {
-    width: min(42rem, calc(100vw - 16px));
-    max-width: calc(100vw - 16px);
-  }
   .binding-heading {
     justify-content: flex-start;
     gap: 8px;
@@ -259,8 +255,8 @@
   .binding-row {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 16px 12px;
+    gap: 4px;
+    padding: 12px 8px;
     min-width: 0;
   }
   .binding-command {
@@ -287,8 +283,14 @@
     background: var(--ui-workspace-muted, var(--wash));
     font-weight: 600;
   }
+  .binding-chip button {
+    width: 18px;
+    height: 24px;
+    padding: 0;
+    --ui-workspace-icon-size: 13px;
+  }
   .binding-recorder {
-    flex: 0 1 9rem;
+    flex: 0 1 auto;
     min-width: 5em;
     min-height: 32px;
     height: auto;

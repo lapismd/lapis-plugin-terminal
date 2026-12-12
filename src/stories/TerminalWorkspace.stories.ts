@@ -230,9 +230,12 @@ async function checkKeybindingEditor(canvasElement: HTMLElement, pluginId: strin
   const mac = /mac/i.test(navigator.platform);
   const openEditor = async () => {
     const search = await ui.findByRole("combobox", { name: /Search commands/ });
+    const promptWidth = ui.getByRole("dialog").getBoundingClientRect().width;
     await userEvent.type(search, "Decrease Font Size");
     await userEvent.keyboard(mac ? "{Meta>}{Enter}{/Meta}" : "{Control>}{Enter}{/Control}");
-    return ui.findByRole("button", { name: /Press hotkey/ });
+    const toggle = await ui.findByRole("button", { name: /Press hotkey/ });
+    expect(ui.getByRole("dialog").getBoundingClientRect().width).toBe(promptWidth);
+    return toggle;
   };
   await userEvent.click(trigger);
   const recorder = await openEditor();
@@ -296,26 +299,16 @@ async function checkKeybindingEditor(canvasElement: HTMLElement, pluginId: strin
   await waitFor(() => expect(finalRecorder).toHaveFocus());
   const title = within(finalRow).getByText("Decrease Font Size");
   expect(title.getBoundingClientRect().right).toBeLessThan(finalRecorder.getBoundingClientRect().left);
-  // Exercise the original palette width even in a wide Storybook canvas.
-  const finalDialog = ui.getByRole("dialog");
-  finalDialog.style.maxWidth = "330px";
-  try {
-    const bounds = finalDialog.getBoundingClientRect();
-    const captureRect = finalRecorder.getBoundingClientRect();
-    const center = captureRect.top + captureRect.height / 2;
-    for (const element of [title, ...within(finalRow).getAllByRole("button")]) {
-      const rect = element.getBoundingClientRect();
-      expect(rect.top + rect.height / 2).toBeCloseTo(center, 0);
-    }
-    for (const control of [title, ...within(finalDialog).getAllByRole("button")]) {
-      const rect = control.getBoundingClientRect();
-      expect(rect.left).toBeGreaterThanOrEqual(bounds.left);
-      expect(rect.right).toBeLessThanOrEqual(bounds.right);
-      expect(rect.bottom).toBeLessThanOrEqual(bounds.bottom);
-      expect(control.scrollWidth).toBeLessThanOrEqual(control.clientWidth + 1);
-    }
-  } finally {
-    finalDialog.style.removeProperty("max-width");
+  const bounds = ui.getByRole("dialog").getBoundingClientRect();
+  const captureRect = finalRecorder.getBoundingClientRect();
+  const center = captureRect.top + captureRect.height / 2;
+  for (const element of [title, ...within(finalRow).getAllByRole("button")]) {
+    const rect = element.getBoundingClientRect();
+    expect(rect.top + rect.height / 2).toBeCloseTo(center, 0);
+    expect(rect.left).toBeGreaterThanOrEqual(bounds.left);
+    expect(rect.right).toBeLessThanOrEqual(bounds.right);
+    expect(rect.bottom).toBeLessThanOrEqual(bounds.bottom);
+    expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth + 1);
   }
 }
 

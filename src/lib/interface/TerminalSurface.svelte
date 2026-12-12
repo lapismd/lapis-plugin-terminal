@@ -877,7 +877,7 @@
         }}
       >
         <Dialog.Content
-          class={panel === "binding" ? "overlay command-dialog binding-dialog" : "overlay command-dialog"}
+          class="overlay command-dialog"
           portalProps={{ disabled: true }}
           showCloseButton={false}
           preventScroll={false}
