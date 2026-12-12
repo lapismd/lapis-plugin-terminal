@@ -7,7 +7,7 @@
   const viewType = "terminal-catalog-review";
   class CatalogView extends View {
     private component?: ReturnType<typeof mount>;
-    private title: string;
+    private title = $state("");
     private content: Snippet<[Boot]>;
     private owner: Boot;
     constructor(leaf: WorkspaceLeaf, title: string, content: Snippet<[Boot]>, owner: Boot) {
@@ -21,6 +21,11 @@
     }
     getDisplayText() {
       return this.title;
+    }
+    setTitle(title: string) {
+      if (title === this.title) return;
+      this.title = title;
+      this.app.workspace.requestSaveLayout();
     }
     getIcon() {
       return "square-terminal";
@@ -40,7 +45,7 @@
 </script>
 
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import StoryWorkspaceShell from "./StoryWorkspaceShell.svelte";
   let {
     title,
@@ -48,7 +53,13 @@
     parity = false,
   }: { title: string; children: Snippet<[Boot]>; parity?: boolean } = $props();
   let boot = $state.raw<Boot>();
+  let catalogView = $state.raw<CatalogView>();
   let failure = $state("");
+  $effect(() => {
+    const view = catalogView;
+    const nextTitle = title;
+    if (view) untrack(() => view.setTitle(nextTitle));
+  });
   onMount(() => {
     let cancelled = false;
     const start = async () => {
@@ -59,7 +70,10 @@
       }
       const plugin = owner.app.plugins.plugins.get("terminal")!;
 
-      plugin.registerView(viewType, (leaf) => new CatalogView(leaf, title, children, owner));
+      plugin.registerView(viewType, (leaf) => {
+        catalogView = new CatalogView(leaf, title, children, owner);
+        return catalogView;
+      });
       const leaf = owner.app.workspace.getLeaf(false);
       await leaf.setViewState({ type: viewType, active: true });
       await owner.app.workspace.revealLeaf(leaf);

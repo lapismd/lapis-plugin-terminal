@@ -96,7 +96,7 @@
     };
   }
 </script>
-<CatalogWorkspace title="Rex">
+<CatalogWorkspace title={store.view(sessionId)?.label || "Rex"}>
 
 
 <div class={["mux-story", { "mux-story--playground": playground }]} data-testid="mux-story" {@attach expose}>

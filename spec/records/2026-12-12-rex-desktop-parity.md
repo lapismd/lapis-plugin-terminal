@@ -12,7 +12,7 @@ The review uses the running Rex desktop app and the Terminal plugin’s app-back
 
 ## After visual review
 
-1. Move approved commands and settings from the review fixture into the Terminal and standalone Rex plugin registrations. Exercise load, unload, persisted values and hotkey overrides in both plugins.
+1. Wire the Lapis workspace tab title to the active session name in the production views. Move approved commands and settings from the review fixture into the Terminal and standalone Rex plugin registrations. Exercise load, unload, persisted values and hotkey overrides in both plugins.
 2. Extend search to sessions and tabs. Map additional desktop commands to available host operations, including moving tabs between sessions, Undo Close, Mute Tab, Mark as Unread and Go to Directory. Resolve host support before exposing each action.
 3. Extend Activity to the desktop’s session grouping and priority grouping commands. Verify list selection, host filtering and keyboard navigation with multiple hosts.
 4. Qualify renderer support for advanced typography, including line height, character spacing, ligatures and face overrides. Verify font changes against real terminal output. Check popovers and settings retain the Lapis UI font.

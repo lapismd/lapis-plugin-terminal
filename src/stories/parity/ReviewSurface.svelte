@@ -40,12 +40,14 @@
     initial = null,
     offline = false,
     boot,
+    onSessionTitle,
     position = "Top",
   }: {
     mode?: "rex" | "terminal";
     initial?: ReviewPanel;
     offline?: boolean;
     boot: Parameters<typeof createReviewFixture>[0];
+    onSessionTitle: (title: string) => void;
     position?: string;
   } = $props();
   let fixture = $state.raw<Fixture>();
@@ -61,6 +63,9 @@
   });
   let activeShell = $state(1);
   let view = $derived(fixture?.context.store.view(session));
+  $effect(() => {
+    onSessionTitle(plain ? `Shell ${activeShell}` : view?.label || "Rex");
+  });
   let prefs = $derived(fixture?.preferences);
   $effect(() => {
     const current = fixture;

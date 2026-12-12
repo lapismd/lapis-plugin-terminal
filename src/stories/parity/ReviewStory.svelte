@@ -12,8 +12,18 @@
     offline?: boolean;
     position?: "Top" | "Left" | "Right" | "Bottom";
   } = $props();
+  let sessionTitle = $state("");
 </script>
 
-<CatalogWorkspace title={mode === "terminal" ? "Terminal" : "Rex · Studio"} parity>
-  {#snippet children(boot)}<ReviewSurface {boot} {mode} {initial} {offline} {position} />{/snippet}
+<CatalogWorkspace title={sessionTitle || (mode === "terminal" ? "Terminal" : "Rex")} parity>
+  {#snippet children(boot)}
+    <ReviewSurface
+      {boot}
+      {mode}
+      {initial}
+      {offline}
+      {position}
+      onSessionTitle={(title) => (sessionTitle = title)}
+    />
+  {/snippet}
 </CatalogWorkspace>

@@ -43,6 +43,13 @@ export const NormalTerminal: Story = {
     await userEvent.click(button);
     await waitFor(() => expect(ui.getByText("No reported status")).toBeVisible());
     await userEvent.keyboard("{Escape}");
+    const tabs = within(ui.getByRole("toolbar", { name: "Workspace tabs" }));
+    expect(await tabs.findByText("Shell 1", { exact: true })).toBeVisible();
+    await userEvent.click(ui.getByRole("button", { name: "New Tab" }));
+    expect(await tabs.findByText("Shell 2", { exact: true })).toBeVisible();
+    const terminal = within(ui.getByRole("region", { name: "Terminal review" }));
+    await userEvent.click(terminal.getByRole("button", { name: "Shell 1" }));
+    expect(await tabs.findByText("Shell 1", { exact: true })).toBeVisible();
   },
 };
 export const InlinePalette: Story = { args: { initial: "palette" } };
@@ -149,6 +156,8 @@ export const NavigateActivity: Story = {
   play: async ({ canvasElement }) => {
     const ui = within(canvasElement);
     const filter = await ui.findByRole("searchbox", { name: "Filter hosts" }, { timeout: 15000 });
+    const tabs = within(ui.getByRole("toolbar", { name: "Workspace tabs" }));
+    expect(tabs.getByText("Studio", { exact: true })).toBeVisible();
     await userEvent.type(filter, "missing");
     expect(ui.getByText("No activity for this host")).toBeVisible();
     await userEvent.clear(filter);
@@ -157,6 +166,13 @@ export const NavigateActivity: Story = {
     await waitFor(() =>
       expect(ui.getByRole("tab", { name: /Deploy/ })).toHaveAttribute("aria-selected", "true"),
     );
+    expect(await tabs.findByText("Build server", { exact: true })).toBeVisible();
+    await userEvent.click(ui.getByRole("button", { name: "Command Palette" }));
+    await userEvent.click(await ui.findByRole("option", { name: "Rename Session" }));
+    const input = await ui.findByRole("textbox", { name: "Rename Session" });
+    await userEvent.type(input, "Release{Enter}");
+    expect(await tabs.findByText("Release", { exact: true })).toBeVisible();
+    expect(ui.getByRole("tab", { name: /Deploy/ })).toHaveAttribute("aria-selected", "true");
   },
 };
 export const Toolbar: Story = {
