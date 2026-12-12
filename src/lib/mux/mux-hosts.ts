@@ -1,4 +1,4 @@
-import type { TerminalPlugin } from "../terminal-plugin";
+import type { TerminalMuxPluginHost } from "./mux-plugin-host";
 import type {
   MuxHost,
   MuxHostProblem,
@@ -80,7 +80,9 @@ export type MuxTarget = {
 };
 
 /** The host's own Rex when usable, then every trusted added host (LPT-037). */
-export async function muxTargets(plugin: TerminalPlugin): Promise<MuxTarget[]> {
+export async function muxTargets(
+  plugin: Pick<TerminalMuxPluginHost, "mux" | "muxFor">,
+): Promise<MuxTarget[]> {
   const targets: MuxTarget[] = [];
   const own = plugin.mux.mux;
   if (own?.available) targets.push({ hostId: null, label: "Server Rex", workspace: plugin.mux });

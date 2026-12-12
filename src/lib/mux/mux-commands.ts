@@ -1,7 +1,7 @@
 import { Notice, promptConfirm } from "@lapis-notes/api";
-import type { TerminalPlugin } from "../terminal-plugin";
 import { findWindow } from "./mux-layout";
 import { muxSessionChoices, muxTargets } from "./mux-hosts";
+import type { TerminalMuxPluginHost } from "./mux-plugin-host";
 import { MuxSessionPicker, MuxTargetPicker } from "./mux-session-picker";
 import type {
   MuxDirection,
@@ -33,7 +33,7 @@ type ActiveTarget = {
  * Multiplexer commands (LPT-022, LPT-025). Every layout action is sent to the
  * provider; the leaf re-renders from the next revision.
  */
-export function registerMuxCommands(plugin: TerminalPlugin): void {
+export function registerMuxCommands(plugin: TerminalMuxPluginHost): void {
   // The host's own Rex, or added Rex hosts, can serve commands (LPT-037).
   const available = () => plugin.mux.available || Boolean(plugin.mux.mux?.hosts);
 
@@ -175,7 +175,7 @@ export function registerMuxCommands(plugin: TerminalPlugin): void {
   }
 }
 
-async function pickSession(plugin: TerminalPlugin): Promise<void> {
+async function pickSession(plugin: TerminalMuxPluginHost): Promise<void> {
   const choices = await muxSessionChoices(await muxTargets(plugin));
   if (choices.length === 0) {
     new Notice("No Rex sessions to attach. Use Rex: New session.", undefined, plugin.app);
@@ -192,11 +192,11 @@ async function pickSession(plugin: TerminalPlugin): Promise<void> {
   }).open();
 }
 
-async function newSession(plugin: TerminalPlugin): Promise<void> {
+async function newSession(plugin: TerminalMuxPluginHost): Promise<void> {
   const targets = await muxTargets(plugin);
   const [only] = targets;
   if (!only) {
-    new Notice("No Rex host is available. Add one in Terminal settings.", undefined, plugin.app);
+    new Notice("No Rex host is available. Add one in Rex hosts settings.", undefined, plugin.app);
     return;
   }
   if (targets.length === 1) {

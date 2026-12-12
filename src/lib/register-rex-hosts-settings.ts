@@ -1,4 +1,4 @@
-import type { Plugin, PluginSettingsDefinition } from "@lapis-notes/api";
+import type { PluginSettingsDefinition } from "@lapis-notes/api";
 import type {
   WorkspaceActionResult,
   WorkspaceObjectRowAction,
@@ -11,7 +11,7 @@ type SettingField = NonNullable<PluginSettingsDefinition["section"]["fields"]>[n
 import "./rex-hosts-settings.css";
 import { hostProblemText, hostStatus, hostStatusLabel, ownRexStatus } from "./mux/mux-hosts";
 import type { MuxHost, MuxHostTarget, TerminalMuxClient } from "./mux/mux-types";
-import type { TerminalPlugin } from "./terminal-plugin";
+import type { TerminalMuxPluginHost } from "./mux/mux-plugin-host";
 
 export const REX_HOSTS_SECTION_ID = "terminal-rex-hosts";
 export const REX_SERVER_FIELD_ID = "terminal.rex.server";
@@ -426,7 +426,9 @@ export function createRexHostsSettingsDefinition(
 }
 
 /** Registers the section when the host passes a mux client (LPT-036). */
-export function registerRexHostsSettings(plugin: TerminalPlugin & Plugin): void {
+export function registerRexHostsSettings(
+  plugin: Pick<TerminalMuxPluginHost, "id" | "sessions" | "registerSettingsSection">,
+): void {
   const client = plugin.sessions.mux;
   if (!client) return;
   const source = new RexHostsSettingsSource(

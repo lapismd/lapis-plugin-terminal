@@ -77,3 +77,40 @@ export const TerminalPanel: Story = {
     expect(getComputedStyle(surface).getPropertyValue("-webkit-font-smoothing")).toBe("antialiased");
   },
 };
+
+/**
+ * Only the Rex features, under the `rex` plugin, for a host that keeps its
+ * own `terminal` plugin (LPT-042): Rex windows and commands, no Terminal panel.
+ */
+export const StandaloneRex: Story = {
+  args: { mode: "standalone-rex" },
+  play: async ({ canvasElement }) => {
+    const canvas = await ready(canvasElement);
+    await waitFor(() => expect(canvas.getAllByTestId("mux-session-label")[0]).toHaveTextContent("Onboarding"), {
+      timeout: 15_000,
+    });
+    const visible = () =>
+      canvas.getAllByTestId("mux-pane").filter((pane) => pane.getClientRects().length > 0);
+    await waitFor(() => expect(visible()).toHaveLength(3), { timeout: 15_000 });
+    const app = (canvasElement.querySelector("[data-testid=terminal-workspace-demo]") as
+      | (HTMLElement & {
+          __lapisApp?: {
+            commands: { getCommand(id: string): unknown; isCommandAvailable(id: string): boolean };
+            workspace: {
+              getLeavesOfType(type: string): unknown[];
+              viewCreator(type: string): unknown;
+            };
+          };
+        })
+      | null)?.__lapisApp;
+    expect(app).toBeTruthy();
+    expect(app!.commands.isCommandAvailable("rex:rex-attach-session")).toBe(true);
+    expect(app!.commands.getCommand("rex:rex-split-right")).toBeTruthy();
+    expect(app!.commands.getCommand("terminal:open-terminal")).toBeFalsy();
+    expect(app!.commands.getCommand("terminal:new")).toBeFalsy();
+    expect(app!.workspace.viewCreator("terminal")).toBeFalsy();
+    expect(app!.workspace.getLeavesOfType("terminal")).toHaveLength(0);
+    expect(app!.workspace.getLeavesOfType("terminal-mux").length).toBeGreaterThan(0);
+    expect(canvas.queryByRole("button", { name: "Open Terminal" })).toBeNull();
+  },
+};

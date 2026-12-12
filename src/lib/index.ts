@@ -1,4 +1,30 @@
-export { TerminalPlugin, default } from "./terminal-plugin";
+export { TerminalPlugin, TERMINAL_PLUGIN_VERSION, default } from "./terminal-plugin";
+export {
+  TERMINAL_MUX_PLUGIN_ID,
+  TERMINAL_MUX_PLUGIN_MANIFEST,
+  TerminalMuxPlugin,
+} from "./terminal-mux-plugin";
+export type {
+  TerminalMuxPluginOptions,
+  TerminalMuxSessionDefaults,
+} from "./terminal-mux-plugin";
+export type { TerminalMuxPluginHost } from "./mux/mux-plugin-host";
+export { checkMuxOutput, createCommandMuxClient } from "./mux/command-mux-client";
+export type {
+  CommandMuxClient,
+  CommandMuxClientOptions,
+  MuxCommandTransport,
+  MuxStreamCursor,
+} from "./mux/command-mux-client";
+export type {
+  MuxCommand,
+  MuxEvent,
+  MuxEvents,
+  MuxOutputs,
+  MuxStreamOutput,
+  MuxTerminalOutput,
+  MuxValue,
+} from "./mux/mux-wire";
 export type { TerminalAppearanceOptions } from "./renderers/ghostty-engine";
 export { TerminalView } from "./terminal-view";
 export { TERMINAL_PLUGIN_ID, TERMINAL_VIEW_TYPE } from "./terminal-view-type";

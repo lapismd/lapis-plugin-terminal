@@ -8,6 +8,8 @@ plugin mirrors its sessions. Each multiplexer window gets its own
 `terminal-mux` leaf, and that window's splits, zoom, and floating layers render
 inside the leaf. The provider owns all layout state. Lapis sends every layout
 action to the provider as a command and re-renders from the next revision.
+A host that keeps its own `terminal` plugin loads only these multiplexer
+features through `TerminalMuxPlugin` ([Rex in other hosts](terminal-rex-embedding.md)).
 
 ## Requirements
 

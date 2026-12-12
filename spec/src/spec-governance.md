@@ -110,3 +110,9 @@ program events and session summary `programs` (LPT-038 to LPT-041). It is a
 backward-compatible contract change: hosts that send none keep the generic
 terminal icon and show no activity. Its release commit consumes the minor
 changeset into CHANGELOG.md.
+
+The 0.8.0 minor changeset adds `TerminalMuxPlugin` and the command transport
+client (LPT-042 to LPT-044) without changing any published peer range. The
+source intake verifier rejects public peer contract changes, so widening the
+API and Design Core peers for new host cohorts needs a reviewed intake policy
+change before the manifest can change.
