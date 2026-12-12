@@ -104,7 +104,8 @@ packaged-runtime qualification. It disables the Rex float toggle on a window's
 only tiled pane (LPT-031), so floating it can no longer empty the tiled layer. Its
 release commit consumes the patch changeset into CHANGELOG.md.
 
-The 0.7.0 minor release adds optional `program` metadata to mux panes, pane
+The 0.7.0 minor release uses the same immutable v-tag workflow after source and
+packaged-runtime qualification. It adds optional `program` metadata to mux panes, pane
 program events and session summary `programs` (LPT-038 to LPT-041). It is a
 backward-compatible contract change: hosts that send none keep the generic
 terminal icon and show no activity. Its release commit consumes the minor
