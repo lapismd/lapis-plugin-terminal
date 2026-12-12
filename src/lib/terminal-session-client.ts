@@ -11,7 +11,19 @@ export { createFakeTerminalSessionClient } from "./terminal-session-fake";
 const UNAVAILABLE_REASON =
   "Terminal sessions require a supported native host with terminal access enabled.";
 
+/**
+ * @deprecated Hosts inject a `TerminalSessionClient` through the
+ * `TerminalPlugin` constructor, for example from
+ * `createCommandTerminalClient`. No host implements the
+ * `desktop_terminal_session_*` bridge; it is removed in the next major
+ * release (LPT-048).
+ */
 export function createHostTerminalSessionClient(): TerminalSessionClient {
+  return hostBridgeTerminalSessionClient();
+}
+
+/** The legacy native desktop bridge, kept as the constructor default. */
+export function hostBridgeTerminalSessionClient(): TerminalSessionClient {
   return {
     get available() {
       return resolveHostBridge() !== null;

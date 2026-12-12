@@ -13,7 +13,12 @@ import { rexHostsScenario, type RexHostsScenario } from "./rex-hosts-scenarios";
 import { MUX_STORY_SESSION } from "./mux-story-scenarios";
 import { createStoryTerminalClient } from "./story-terminal-client";
 
-export type TerminalWorkspaceDemoMode = "rex" | "terminal" | "settings" | "standalone-rex";
+export type TerminalWorkspaceDemoMode =
+  | "rex"
+  | "terminal"
+  | "settings"
+  | "standalone-rex"
+  | "explicit";
 
 /**
  * Boot a real Lapis App with the Terminal plugin over the story terminal
@@ -33,7 +38,10 @@ export async function bootTerminalWorkspaceDemo(
   dispose: () => Promise<void>;
 }> {
   const rex = rexHostsScenario(scenario);
-  const story = createStoryTerminalClient(rex.options);
+  const story = createStoryTerminalClient({
+    ...rex.options,
+    ...(mode === "explicit" ? { launch: "explicit" as const } : {}),
+  });
   if (!rex.available) story.control.setAvailable(false, "Rex is not enabled");
   const app = new App({
     version: "0.0.1-story",
@@ -104,6 +112,8 @@ export async function bootTerminalWorkspaceDemo(
     app.workspace.setBottomPanelOpen(false);
   } else if (mode === "terminal") {
     await plugin.createTerminal();
+  } else if (mode === "explicit") {
+    // LPT-045: no leaf is seeded; the story drives the views itself.
   } else {
     getWorkspaceHostBinding(app.workspace).controller.settings.open({
       sectionId: REX_HOSTS_SECTION_ID,

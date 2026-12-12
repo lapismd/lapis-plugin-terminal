@@ -48,6 +48,8 @@ export class TerminalView extends View {
     if (this.#sessionOwner.sessionId)
       state.sessionId = this.#sessionOwner.sessionId;
     else delete state.sessionId;
+    // A start request belongs to one user action and is never restored.
+    delete state.start;
     return state;
   }
 
@@ -58,9 +60,11 @@ export class TerminalView extends View {
     if (typeof state.sessionId === "string") {
       this.#sessionOwner.restore(state.sessionId);
     }
+    if (state.start === true) this.#sessionOwner.requestStart();
+    const { start: _start, ...restored } = state;
     await super.setState(
       {
-        ...state,
+        ...restored,
         terminalNumber: this.plugin.reserveTerminalNumber(state.terminalNumber),
       },
       result,

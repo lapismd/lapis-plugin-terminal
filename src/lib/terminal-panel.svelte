@@ -13,6 +13,7 @@
   import type { TerminalRenderer } from "./renderers/terminal-renderer";
   import type { TerminalPlugin } from "./terminal-plugin";
   import { resolveTerminalCreateOptions } from "./terminal-session-options";
+  import { reconnectSession, waitsForStart } from "./terminal-session-bind";
 
   let {
     app,
@@ -34,6 +35,9 @@
   const application = useApplicationState(untrack(() => app));
   let error = $state<string | null>(null);
   let ready = $state(false);
+  /** A view with no live session waiting for Start (LPT-045). */
+  let waiting = $state(false);
+  let startNow: (() => void) | null = null;
   let activeSessionId = $state<string | null>(untrack(() => sessionId));
   const subscribeHost = createSubscriber((update) =>
     plugin.onHostChange(update),
@@ -50,6 +54,8 @@
 
   function attachRenderer(element: HTMLElement) {
     ready = false;
+    waiting = false;
+    startNow = null;
     let cancelled = false;
     let renderer: TerminalRenderer | null = null;
     const detach: Array<() => void> = [];
@@ -63,7 +69,10 @@
         }
         renderer = selected;
         await renderer.mount(element);
-        let boundSessionId = activeSessionId;
+        // A restored ID is bound only once it reconnects (LPT-046), so fit
+        // resizes and input never reach a session that may be gone.
+        const restoredId = activeSessionId;
+        let boundSessionId: string | null = null;
         let fitted = { cols: 80, rows: 24 };
         let lastSent = { cols: 0, rows: 0 };
         let pendingInput = "";
@@ -124,37 +133,51 @@
           onSessionId(created.sessionId);
           sendResize(fitted.cols, fitted.rows);
         };
-        if (!boundSessionId) {
-          await createSession();
-        } else {
-          try {
-            await plugin.sessions.resize(
-              boundSessionId,
-              fitted.cols,
-              fitted.rows,
-            );
-            lastSent = fitted;
-          } catch {
-            sessionOwner?.forget(boundSessionId);
-            if (!cancelled) await createSession();
+        const finish = async () => {
+          for (const chunk of pendingOutput.splice(0)) {
+            if (chunk.id === boundSessionId) renderer?.write(chunk.bytes);
           }
-        }
-        for (const chunk of pendingOutput) {
-          if (chunk.id === boundSessionId) renderer.write(chunk.bytes);
-        }
-        if (!cancelled && boundSessionId) {
-          if (pendingInput)
-            await plugin.sessions.write(boundSessionId, pendingInput);
+          if (!cancelled && boundSessionId) {
+            if (pendingInput)
+              await plugin.sessions.write(boundSessionId, pendingInput);
+            pendingInput = "";
+            if (!cancelled) ready = true;
+          }
+        };
+        const startOrWait = async () => {
+          if (!waitsForStart(plugin.sessions, sessionOwner)) {
+            await createSession();
+            await finish();
+            return;
+          }
+          pendingOutput.length = 0;
           pendingInput = "";
-          if (!cancelled) ready = true;
+          waiting = true;
+          startNow = () => {
+            startNow = null;
+            waiting = false;
+            void createSession()
+              .then(finish)
+              .catch((caught: unknown) => {
+                if (!cancelled) error = startError(caught);
+              });
+          };
+        };
+        if (!restoredId) {
+          await startOrWait();
+        } else if (await reconnectSession(plugin.sessions, restoredId, fitted)) {
+          if (cancelled) return;
+          boundSessionId = restoredId;
+          if (!plugin.sessions.attach) lastSent = fitted;
+          else sendResize(fitted.cols, fitted.rows);
+          await finish();
+        } else {
+          sessionOwner?.forget(restoredId);
+          activeSessionId = null;
+          if (!cancelled) await startOrWait();
         }
       } catch (caught: unknown) {
-        if (!cancelled) {
-          error =
-            caught instanceof Error
-              ? caught.message
-              : "Unable to start a terminal session";
-        }
+        if (!cancelled) error = startError(caught);
       }
     })();
 
@@ -163,6 +186,17 @@
       for (const dispose of detach) dispose();
       renderer?.dispose();
     };
+  }
+
+  function startError(caught: unknown): string {
+    return caught instanceof Error
+      ? caught.message
+      : "Unable to start a terminal session";
+  }
+
+  function requestStart() {
+    sessionOwner?.requestStart();
+    startNow?.();
   }
 
   function isUnavailableSession(error: unknown): boolean {
@@ -212,6 +246,24 @@
         {@attach attachRenderer}
       ></div>
     {/key}
+    {#if waiting}
+      <div class="terminal-panel-start" data-testid="terminal-start">
+        <Empty.Root>
+          <Empty.Header>
+            <Empty.Media variant="icon">
+              <WorkspaceIcon name="square-terminal" />
+            </Empty.Media>
+            <Empty.Title role="heading" aria-level={2}>No running shell</Empty.Title>
+            <Empty.Description>
+              This terminal tab has no running shell. Start one when you need it.
+            </Empty.Description>
+          </Empty.Header>
+          <Empty.Content>
+            <Button onclick={requestStart}>Start</Button>
+          </Empty.Content>
+        </Empty.Root>
+      </div>
+    {/if}
   {/if}
 </section>
 
@@ -272,6 +324,15 @@
     flex: 1;
     min-width: 0;
     min-height: 0;
+  }
+
+  /* Covers the mounted surface so Start keeps the subscribed renderer. */
+  .terminal-panel-start {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    background: var(--ui-workspace-view-background);
   }
 
   .terminal-surface {
