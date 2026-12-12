@@ -76,7 +76,7 @@ export default defineConfig(tableRequirements(), {
         },
         {
           pattern:
-            "^\\.changeset/|^\\.github/workflows/(?:ci|version-packages)\\.yml$",
+            "^\\.changeset/|^\\.github/workflows/(?:ci|version-packages|tag-release)\\.yml$",
           chapters: ["spec/src/spec-governance.md"],
         },
         {
@@ -91,7 +91,7 @@ export default defineConfig(tableRequirements(), {
       ],
       protected: [
         "^\\.github/dependency-automation/",
-        "^\\.changeset/|^\\.github/workflows/(?:ci|version-packages)\\.yml$",
+        "^\\.changeset/|^\\.github/workflows/(?:ci|version-packages|tag-release)\\.yml$",
         "^(?:package\\.json$|manifest\\.json$|src/|pnpm-|scripts/|AGENTS\\.md$|spec-validator\\.config\\.mjs$)",
       ],
     },

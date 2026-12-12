@@ -36,7 +36,7 @@
     "test:package": "pnpm build && vitest run --config vitest.packaged.config.ts",
     "changeset": "changeset",
     "release:version": "node scripts/dependency-automation/version.mjs",
-    "test:automation": "node --test scripts/dependency-automation/*.test.mjs",
+    "test:automation": "node --test scripts/dependency-automation/*.test.mjs scripts/release-tag.test.mjs",
     "check:dependency-intake": "node scripts/dependency-automation/check-source-intake.mjs",
     "check:pages": "node scripts/check-storybook-pages.mjs"
   },
