@@ -260,6 +260,12 @@ export const Toolbar: Story = {
       if (target.position === "Left" || target.position === "Right") {
         expect(sidebar).toHaveAttribute("data-variant", "rail");
         expect(getComputedStyle(sidebar!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+        const railBox = sidebar!.getBoundingClientRect();
+        const panes = review.querySelector(".shell-panes")!;
+        const panesBox = panes.getBoundingClientRect();
+        const railGap =
+          target.position === "Left" ? panesBox.left - railBox.right : railBox.left - panesBox.right;
+        expect(railGap).toBe(8);
         const toggle = canvas.getByRole("button", { name: "Hide terminal sidebar" });
         const toggleBox = toggle.getBoundingClientRect();
         const actions = sidebar!.querySelector(".bar-actions")!;
@@ -278,6 +284,7 @@ export const Toolbar: Story = {
         expect(reopen.getBoundingClientRect().left).toBe(toggleBox.left);
         expect(reopen.getBoundingClientRect().top).toBe(toggleBox.top);
         await waitFor(() => expect(sidebar!.getBoundingClientRect().width).toBe(0));
+        expect(panes.getBoundingClientRect().width).toBe(panesBox.width + railBox.width + railGap);
         await userEvent.click(reopen);
         await userEvent.click(canvas.getByRole("button", { name: "Show Activity" }));
         expect(sidebar).toContainElement(

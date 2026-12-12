@@ -567,6 +567,9 @@
   padding-block: 0;
   padding-inline: 8px;
 }
+.review .vertical[data-side="left"][data-state="expanded"][data-presentation="inline"] {
+  margin-inline-end: var(--ui-shell-right-sidebar-gap);
+}
 .review[data-position="Left"] .vertical [data-ui-part="sidebar-header"] {
   padding-inline-start: 40px;
   justify-content: flex-end;
