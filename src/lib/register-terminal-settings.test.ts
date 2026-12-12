@@ -5,6 +5,17 @@ import { registerRexSettings, registerTerminalSettings } from "./register-termin
 import { DEFAULT_TERMINAL_SETTINGS, parseTerminalPluginSettings } from "./terminal-settings";
 
 describe.each(["terminal", "rex"])("%s declarative settings", (id) => {
+  it("uses native logical font sizes for defaults, overrides and host sizes", async () => {
+    const preferences = new TerminalPreferences(id);
+    preferences.load({}, async () => {});
+    expect(preferences.sizePx).toBe(12);
+    await preferences.set("size", 13);
+    expect(preferences.sizePx).toBe(13);
+    preferences.load({}, async () => {}, { fontSize: 14 });
+    expect(preferences.get("size")).toBe(14);
+    expect(preferences.sizePx).toBe(14);
+  });
+
   it("keeps the existing setting IDs, hydrates without writes and edits only the selected value", async () => {
     let settings = { ...DEFAULT_TERMINAL_SETTINGS, rexFollowActiveWindow: true };
     const preferences = new TerminalPreferences(id);

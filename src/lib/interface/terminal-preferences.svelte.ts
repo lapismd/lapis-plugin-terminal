@@ -86,6 +86,12 @@ const groups = [
         false,
       ),
       toggle(
+        "confirmTabClose",
+        "Confirm before closing a tab",
+        "Click the tab’s close button twice to close it and its panes.",
+        true,
+      ),
+      toggle(
         "confirmClose",
         "Confirm before closing a pane",
         "Require a second click on the close button to close a pane.",
@@ -107,7 +113,7 @@ const groups = [
       number(
         "size",
         "Font size (pt)",
-        "Set the size of text inside terminal panes. One point equals 1⅓ screen pixels.",
+        "Set the size of terminal text using the same scale as Rex Desktop.",
         12,
         7,
         36,
@@ -202,7 +208,7 @@ export class TerminalPreferences {
   #overrides: Record<string, unknown> = {};
   #write: () => Promise<void> = async () => {};
   load(data: unknown, write: () => Promise<void>, host?: TerminalAppearanceOptions) {
-    this.defaultSize = host?.fontSize ? (host.fontSize * 72) / 96 : 12;
+    this.defaultSize = host?.fontSize ?? 12;
     this.#hostFamily = host?.fontFamily;
     this.#write = write;
     this.#overrides = {};
@@ -271,7 +277,8 @@ export class TerminalPreferences {
     return String(this.values.family) + ", " + (this.values.fallback || "monospace");
   }
   get sizePx() {
-    return (Number(this.values.size) * 96) / 72;
+    // AppKit points and CSS pixels are both logical display units at default zoom.
+    return Number(this.values.size);
   }
   notify() {
     for (const listener of this.#listeners) listener();

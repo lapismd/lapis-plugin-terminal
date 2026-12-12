@@ -554,7 +554,7 @@
                   label={item.label}
                   selected={item.selected}
                   select={item.select}
-                  confirmClose={!!prefs.values.confirmClose}
+                  confirmClose={!!prefs.values.confirmTabClose}
                   close={item.close}
                 >
                   {#snippet icon()}{#if Number(prefs.values.icons) > 0}<span
@@ -575,6 +575,7 @@
             {context}
             {view}
             {windowId}
+            confirmTabClose={!!prefs.values.confirmTabClose}
             actions={actionsBar}
             fill={!!prefs!.values.fill}
             indicators={!!prefs!.values.indicators}

@@ -93,6 +93,17 @@ export const NormalTerminal: Story = {
     const terminal = within(ui.getByRole("region", { name: "Terminal workspace" }));
     await userEvent.click(terminal.getByRole("tab", { name: "Terminal 1" }));
     expect(await tabs.findByText("Terminal 1", { exact: true })).toBeVisible();
+    await userEvent.click(terminal.getByRole("button", { name: "Command Palette" }));
+    await userEvent.click(await ui.findByRole("option", { name: /Open Plugin Settings/ }));
+    const settings = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await settings.findByRole("switch", { name: "Confirm before closing a tab" }));
+    expect(settings.getByRole("switch", { name: "Confirm before closing a pane" })).toBeChecked();
+    await userEvent.click(settings.getByRole("button", { name: "Close settings" }));
+    const other = terminal.getByRole("tab", { name: "Terminal 2" });
+    other.focus();
+    await userEvent.click(within(other.parentElement!).getByTestId("mux-window-tab-close"));
+    await waitFor(() => expect(other).not.toBeInTheDocument());
+    expect(tabs.getByText("Terminal 1", { exact: true })).toBeVisible();
   },
 };
 export const InlinePalette: Story = { args: { initial: "palette" } };
@@ -478,6 +489,8 @@ export const CloseConfirmation: Story = {
     await waitFor(() => expect(ui.getAllByTestId("mux-pane")).toHaveLength(1));
     await userEvent.click(ui.getByRole("button", { name: "Command Palette" }));
     await userEvent.click(await ui.findByRole("option", { name: /Open Plugin Settings/ }));
+    const tabConfirm = await body.findByRole("switch", { name: "Confirm before closing a tab" });
+    expect(tabConfirm).toBeChecked();
     const confirm = await body.findByRole("switch", { name: "Confirm before closing a pane" });
     expect(confirm).toBeChecked();
     await userEvent.click(confirm);
@@ -486,6 +499,26 @@ export const CloseConfirmation: Story = {
     await waitFor(() =>
       expect(ui.getByRole("tab", { name: /Code review/ })).toHaveAttribute("aria-selected", "true"),
     );
+    const strip = within(ui.getByTestId("mux-window-header"));
+    const close = strip.getAllByTestId("mux-window-tab-close")[0]!;
+    strip.getAllByRole("tab")[0]!.focus();
+    await userEvent.click(close);
+    expect(close).toHaveAttribute("data-armed", "true");
+    expect(body.queryByRole("alertdialog")).toBeNull();
+    await waitFor(() =>
+      expect(canvasElement.ownerDocument.querySelector('[data-slot="tooltip-content"]')).toHaveTextContent(
+        "Click again to close this tab",
+      ),
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(close).toHaveAttribute("data-armed", "false");
+    const tab = strip.getAllByRole("tab")[0]!;
+    tab.focus();
+    await userEvent.keyboard("{Delete}");
+    expect(tab).toHaveFocus();
+    expect(tab).toHaveAccessibleDescription("Press Delete again to close this tab");
+    await userEvent.keyboard("{Delete}");
+    await waitFor(() => expect(close).not.toBeInTheDocument());
   },
 };
 

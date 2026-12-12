@@ -3,14 +3,19 @@
   import { WorkspaceIcon } from "@lapismd/design-core/workspace/icon";
   import { onDestroy } from "svelte";
 
-  let { confirm, lastPane, onclose, tab = false }: { confirm: boolean; lastPane: boolean; onclose: () => void; tab?: boolean } =
-    $props();
-  let armed = $state(false);
+  let {
+    confirm, lastPane, onclose, tabButton, armed = $bindable(false),
+  }: {
+    confirm: boolean;
+    lastPane: boolean;
+    onclose: () => void;
+    tabButton?: HTMLButtonElement | null;
+    armed?: boolean;
+  } = $props();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const label = $derived(lastPane ? "Close window" : "Close pane");
-  const instruction = $derived(
-    lastPane ? "Click again to close this window" : "Click again to close this pane",
-  );
+  const target = $derived(tabButton ? "tab" : lastPane ? "window" : "pane");
+  const label = $derived(`Close ${target}`);
+  const instruction = $derived(`Click again to close this ${target}`);
   function cancel() {
     clearTimeout(timer);
     armed = false;
@@ -34,7 +39,7 @@
   });
   export function activate() {
     if (confirm && !armed) {
-      button?.focus();
+      (tabButton ?? button)?.focus();
       armed = true;
       timer = setTimeout(cancel, 4000);
       return;
@@ -53,9 +58,10 @@
           {...props}
           bind:this={button}
           type="button"
-          class={tab ? "mux-window-tab-close" : "mux-pane-action"}
-          tabindex={tab ? -1 : undefined}
-          aria-hidden={tab || undefined}
+          class={tabButton ? "mux-window-tab-close" : "mux-pane-action"}
+          tabindex={tabButton ? -1 : undefined}
+          aria-hidden={tabButton ? true : undefined}
+          data-testid={tabButton ? "mux-window-tab-close" : undefined}
           data-icon="x"
           aria-label={armed ? instruction : label}
           data-armed={armed}

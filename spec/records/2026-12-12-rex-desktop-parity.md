@@ -41,3 +41,7 @@ The desktop Activity icon opens a menu with All Hosts, Online Hosts, individual 
 ## Workspace tabs
 
 Normal Terminal now retains a session owner and renderer for each inner tab within the originating Lapis view. Its outer title follows the selected terminal number. Rex keeps the selected host, session and window in one leaf. A named multi-window session displays the session and selected window in the outer title. The declarative Interface switch “Open terminal tabs as Lapis tabs” defaults off for each plugin and opts into separate workspace tabs. Existing saved leaves can still be restored individually.
+
+## Terminal text size and closing tabs
+
+The running Rex app reported a 142 × 50 grid with 14 × 28 physical pixels per cell on a 2× display. AppKit measured a 12-point Menlo character at 7.22 logical pixels wide. At 100% browser zoom, the plugin’s 12-point setting requested 16-pixel Menlo and measured 9.63 CSS pixels per character. Both plugin views now pass the logical size directly to Ghostty. At default zoom their canvas measured the same 7.22-pixel Menlo character advance as AppKit. The web renderer rounds up to an 8 × 14 logical-pixel cell, while Rex Desktop uses 7 × 14. Top and bottom tabs use the pane’s inline confirmation treatment. Each plugin exposes separate confirmation switches for tabs and panes.

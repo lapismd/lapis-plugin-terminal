@@ -17,7 +17,7 @@
     context,
     view,
     windowId,
-    actions, tabIcon, fill = false, indicators = true,
+    actions, tabIcon, fill = false, indicators = true, confirmTabClose = true,
   }: {
     context: MuxRenderContext;
     view: MuxSessionView;
@@ -27,6 +27,7 @@
     tabIcon?: Snippet<[MuxWindow]>;
     fill?: boolean;
     indicators?: boolean;
+    confirmTabClose?: boolean;
   } = $props();
 
   let sessionLabel = $derived(
@@ -177,17 +178,8 @@
     void context.revealWindow?.(view.sessionId, target);
   }
 
-  async function closeWindow(target: string, label: string) {
+  function closeWindow(target: string) {
     const sessionId = view.sessionId;
-    const confirmed = context.confirm
-      ? await context.confirm({
-          document: document,
-          title: "Close window?",
-          description: `Closing "${label}" ends all of its panes for every client.`,
-          confirmLabel: "Close window",
-        })
-      : true;
-    if (!confirmed) return;
     void context.store.command(sessionId, (client) =>
       client.closeWindow({ sessionId, windowId: target }),
     );
@@ -336,7 +328,7 @@
       {/snippet}
       <TerminalTab id={window.windowId} label={window.label} selected={window.windowId === windowId} {stacked} {icon}
         editor={renamingWindow === window.windowId ? editor : undefined} select={() => selectWindow(window.windowId)}
-        close={() => void closeWindow(window.windowId,window.label)}
+        confirmClose={confirmTabClose} close={() => closeWindow(window.windowId)}
         rename={canRenameWindow ? () => void startWindowRename(window.windowId,window.label) : undefined}>
         {#snippet indicator()}{#if indicators}<MuxActivityIndicator activity={summary.activity} appName={app.name} {stale} />{/if}{/snippet}
       </TerminalTab>

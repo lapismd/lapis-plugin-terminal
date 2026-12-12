@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { WorkspaceIcon } from "@lapismd/design-core/workspace/icon";
   import PaneCloseButton from "../mux/pane-close-button.svelte";
   import type { Snippet } from "svelte";
   let {
@@ -25,8 +24,11 @@
     indicator?: Snippet;
     editor?: Snippet;
     stacked?: boolean;
-    confirmClose?: boolean;
+    confirmClose: boolean;
   } = $props();
+  const instructionId = $props.id();
+  let tabButton = $state<HTMLButtonElement | null>(null);
+  let armed = $state(false);
   let confirmation = $state<ReturnType<typeof PaneCloseButton>>();
   function trackOverflow(label: HTMLElement) {
     const check = () => {
@@ -46,7 +48,9 @@
   {:else}
     <button
       type="button"
+      bind:this={tabButton}
       role="tab"
+      aria-describedby={armed ? instructionId : undefined}
       class="mux-window-tab"
       aria-selected={selected}
       data-testid="mux-window-tab"
@@ -59,8 +63,7 @@
       onkeydown={(event) => {
         if (event.key === "Delete" || event.key === "Backspace") {
           event.preventDefault();
-          if (confirmation) confirmation.activate();
-          else close();
+          if (!event.repeat) confirmation?.activate();
         } else if (event.key === "F2" && rename) {
           event.preventDefault();
           rename();
@@ -70,20 +73,14 @@
       {@render icon()}<span class="mux-window-tab-label" {@attach trackOverflow}>{label}</span
       >{@render indicator?.()}
     </button>
-    {#if confirmClose !== undefined}<PaneCloseButton
-        bind:this={confirmation}
-        confirm={confirmClose}
-        lastPane
-        tab
-        onclose={close}
-      />{:else}<span
-        class="mux-window-tab-close"
-        aria-hidden="true"
-        title={"Close " + label}
-        data-testid="mux-window-tab-close"
-        onclick={close}
-      >
-        <WorkspaceIcon name="x" />
-      </span>{/if}
+    {#if armed}<span id={instructionId} hidden>Press Delete again to close this tab</span>{/if}
+    <PaneCloseButton
+      bind:this={confirmation}
+      bind:armed
+      {tabButton}
+      confirm={confirmClose}
+      lastPane
+      onclose={close}
+    />
   {/if}
 </div>
