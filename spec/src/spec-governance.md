@@ -136,3 +136,5 @@ Window move qualification exercises the capability reported at status, attach an
 Palette keybinding changes carry a patch changeset and are qualified in both the Terminal and standalone Rex workspace stories, including idle and recording states, full-width saved chips above the command row, both discard actions and icon contrast.
 
 The 0.10.0 release qualifies explicit launch and negotiated window moves with the shared workspace and shortcut editor before tagging the versioned package.
+
+Terminal UI follow-up qualification covers event-driven shortcut chips and short bottom-panel headers in live Storybook before automated checks.

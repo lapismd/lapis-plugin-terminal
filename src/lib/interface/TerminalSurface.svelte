@@ -230,7 +230,12 @@
     return binding.modifiers.map((modifier) => labels[modifier]).join("") +
       (key.length === 1 ? key.toUpperCase() : key);
   }
+  const observeHotkeys = createSubscriber((update) => {
+    const ref = plugin.app.commands.on("hotkeys-updated", update);
+    return () => plugin.app.commands.offref(ref);
+  });
   function hint(id: string) {
+    observeHotkeys();
     return plugin.app.commands
       .getEffectiveHotkeys(plugin.id + ":" + id)
       .map(formatBinding)

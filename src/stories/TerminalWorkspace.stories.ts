@@ -258,8 +258,8 @@ async function checkKeybindingEditor(canvasElement: HTMLElement, pluginId: strin
   expect(back.getBoundingClientRect().right).toBeLessThan(ui.getByRole("heading", { name: "Change keybinding" }).getBoundingClientRect().left);
   expect(getComputedStyle(back).borderRadius).toMatch(/50%|999/);
   expect(recorder).toHaveFocus();
-  expect(bindingLabelContrast(recorder, dialog)).toBeGreaterThanOrEqual(4.5);
-  expect(bindingLabelContrast(save, dialog)).toBeGreaterThanOrEqual(4.5);
+  await waitFor(() => expect(bindingLabelContrast(recorder, dialog)).toBeGreaterThanOrEqual(4.5));
+  await waitFor(() => expect(bindingLabelContrast(save, dialog)).toBeGreaterThanOrEqual(4.5));
   expect(save).toBeDisabled();
   await userEvent.keyboard("{Control>}{Alt>}x{/Alt}{/Control}");
   expect(recorder).toHaveTextContent(mac ? "⌃⌥X" : "Ctrl+Alt+X");
@@ -270,7 +270,7 @@ async function checkKeybindingEditor(canvasElement: HTMLElement, pluginId: strin
   const label = mac ? "⌃⇧Y" : "Ctrl+Shift+Y";
   expect(recorder).toHaveTextContent(label);
   expect(save).toBeEnabled();
-  expect(bindingLabelContrast(save, dialog)).toBeGreaterThanOrEqual(4.5);
+  await waitFor(() => expect(bindingLabelContrast(save, dialog)).toBeGreaterThanOrEqual(4.5));
   await userEvent.click(recorder);
   await userEvent.keyboard("{Control>}z{/Control}");
   expect(recorder).toHaveTextContent("Z");
@@ -291,6 +291,10 @@ async function checkKeybindingEditor(canvasElement: HTMLElement, pluginId: strin
   await app.commands.setHotkeys(id, original);
   await openEditor();
   expect(ui.getByRole("button", { name: mac ? "Remove ⌥A binding" : "Remove Alt+A binding" })).toBeVisible();
+  await app.commands.addHotkey(id, { modifiers: ["Mod"], key: "J" });
+  expect(await ui.findByRole("button", { name: mac ? "Remove ⌘J binding" : "Remove Ctrl+J binding" })).toBeVisible();
+  await app.commands.removeHotkey(id, { modifiers: ["Mod"], key: "J" });
+  await waitFor(() => expect(ui.queryByRole("button", { name: mac ? "Remove ⌘J binding" : "Remove Ctrl+J binding" })).toBeNull());
   await startCapture();
   await userEvent.keyboard("{Control>}z{/Control}{Escape}");
   expect(ui.getByRole("button", { name: "Add shortcut" })).toHaveFocus();
@@ -344,6 +348,42 @@ async function checkKeybindingEditor(canvasElement: HTMLElement, pluginId: strin
   await userEvent.click(within(finalRow).getByRole("button", { name: "Cancel" }));
   expect(within(finalRow).getByRole("button", { name: "Add shortcut" })).toHaveFocus();
 }
+
+export const KeybindingReview: Story = {
+  args: { surface: "terminal" },
+  play: async ({ canvasElement }) => {
+    const ui = within(canvasElement);
+    const trigger = await ui.findByRole("button", { name: "Command Palette" }, { timeout: 15000 });
+    const { __lapisApp: app } = ui.getByTestId("terminal-workspace-demo") as HTMLElement & { __lapisApp: App };
+    await app.commands.setHotkeys("terminal:decrease-font", [{ modifiers: ["Mod"], key: "J" }]);
+    await userEvent.click(trigger);
+    await userEvent.type(await ui.findByRole("combobox", { name: /Search commands/ }), "Decrease Font Size");
+    const mod = /mac/i.test(navigator.platform) ? "Meta" : "Control";
+    await userEvent.keyboard(`{${mod}>}{Enter}{/${mod}}`);
+  },
+};
+
+export const ShortTerminalPanel: Story = {
+  args: { surface: undefined, mode: "terminal" },
+  play: async ({ canvasElement }) => {
+    const ui = within(canvasElement);
+    await ui.findByTestId("terminal-surface", {}, { timeout: 15000 });
+    const { __lapisApp: app } = ui.getByTestId("terminal-workspace-demo") as HTMLElement & { __lapisApp: App };
+    app.workspace.setBottomPanelSize(180);
+    const workspace = ui.getByRole("region", { name: "Terminal workspace" });
+    await waitFor(() => {
+      const pane = workspace.querySelector<HTMLElement>(".plain-shell:not([hidden])")!;
+      const header = pane.querySelector<HTMLElement>(".terminal-pane-heading")!;
+      const title = header.querySelector<HTMLElement>(".plain-pane-title")!;
+      expect(pane.getBoundingClientRect().height).toBeLessThan(160);
+      expect(getComputedStyle(header).position).toBe("static");
+      expect(getComputedStyle(header).opacity).toBe("1");
+      expect(getComputedStyle(title).display).not.toBe("none");
+      expect(header.getBoundingClientRect().height).toBeGreaterThan(24);
+      expect(header.getBoundingClientRect().bottom).toBeLessThanOrEqual(pane.getBoundingClientRect().bottom);
+    });
+  },
+};
 
 export const TerminalKeybindingEditor: Story = {
   args: { surface: "terminal" },
