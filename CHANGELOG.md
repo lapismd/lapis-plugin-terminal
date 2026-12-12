@@ -1,5 +1,11 @@
 # @lapis-notes/lapis-plugin-terminal
 
+## 0.6.2
+
+### Patch Changes
+
+- 90dcb48: Disable the Rex float toggle on a window's only tiled pane, with a tooltip that says why, so floating it can no longer empty the tiled layout. Docking a floating pane stays available.
+
 ## 0.6.1
 
 ### Patch Changes
