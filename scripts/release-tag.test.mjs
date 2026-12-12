@@ -115,3 +115,37 @@ test("mismatched manifest, prerelease, private package and invalid commit fail c
     await assert.rejects(releaseTag({ ...base, ...patch }), /Invalid/);
   }
 });
+
+test("registry verification retries independently of immutable publication", () => {
+  const workflow = parse(
+    readFileSync(".github/workflows/publish-npm.yml", "utf8"),
+  );
+  assert.deepEqual(workflow.jobs.publish.needs, ["qualify"]);
+  assert.deepEqual(workflow.jobs["verify-registry"].needs, [
+    "qualify",
+    "publish",
+  ]);
+  assert.deepEqual(workflow.jobs.release.needs, ["verify-registry"]);
+  assert.equal(workflow.jobs.publish.environment, "npm-production");
+  assert.equal(workflow.jobs["verify-registry"].environment, undefined);
+  assert.ok(
+    workflow.jobs.qualify.steps.some((s) =>
+      s.uses?.startsWith("actions/upload-artifact@"),
+    ),
+  );
+  assert.ok(
+    workflow.jobs.publish.steps.some((s) =>
+      s.uses?.startsWith("actions/download-artifact@"),
+    ),
+  );
+  assert.ok(
+    !workflow.jobs["verify-registry"].steps.some((s) =>
+      /npm publish/.test(s.run || ""),
+    ),
+  );
+  assert.ok(
+    workflow.jobs["verify-registry"].steps.some((s) =>
+      /npm audit signatures --include-attestations/.test(s.run || ""),
+    ),
+  );
+});

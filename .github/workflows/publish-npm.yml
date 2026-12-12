@@ -6,19 +6,21 @@ on:
       - "v*"
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 
 concurrency:
   group: terminal-ui-npm-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  publish:
+  qualify:
+    name: Qualify and pack release
     if: github.repository == 'lapismd/lapis-plugin-terminal'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: npm-production
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      integrity: ${{ steps.pack.outputs.integrity }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -28,16 +30,16 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          registry-url: https://registry.npmjs.org
       - uses: taiki-e/install-action@v2
         with:
           tool: mdbook@0.5.4
       - name: Install the exact release dependencies
         run: pnpm install --frozen-lockfile --ignore-pnpmfile
       - name: Verify the tag and public package identity
+        id: package
         run: |
           node --input-type=module <<'JS'
-          import { readFileSync } from "node:fs";
+          import { readFileSync, appendFileSync } from "node:fs";
           const pkg = JSON.parse(readFileSync("package.json", "utf8"));
           const manifest = JSON.parse(readFileSync("manifest.json", "utf8"));
           if (pkg.name !== "@lapis-notes/lapis-plugin-terminal")
@@ -48,6 +50,7 @@ jobs:
             throw Error("Terminal runtime and npm package versions differ");
           if (process.env.GITHUB_REF_NAME !== `v${pkg.version}`)
             throw Error(`Tag ${process.env.GITHUB_REF_NAME} does not match ${pkg.version}`);
+          appendFileSync(process.env.GITHUB_OUTPUT, `version=${pkg.version}\n`);
           JS
       - name: Install browser qualification runtime
         run: pnpm exec playwright install --with-deps chromium
@@ -58,17 +61,49 @@ jobs:
           pnpm test
           pnpm test:package
           pnpm publint
-          npm pack --dry-run --ignore-scripts --json > "$RUNNER_TEMP/terminal-pack.json"
+      - name: Pack the qualified bytes once
+        id: pack
+        run: |
+          mkdir -p .release
+          npm pack --ignore-scripts --json --pack-destination .release > "$RUNNER_TEMP/terminal-pack.json"
           jq -e '[.[0].files[].path] | index("dist/ghostty-vt.wasm") != null and index("manifest.json") != null' "$RUNNER_TEMP/terminal-pack.json"
+          echo "integrity=$(jq -r '.[0].integrity' "$RUNNER_TEMP/terminal-pack.json")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: terminal-npm-${{ github.sha }}
+          path: .release/*.tgz
+          if-no-files-found: error
+
+  publish:
+    name: Publish qualified npm archive
+    needs: [qualify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm-production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v8
+        with:
+          name: terminal-npm-${{ github.sha }}
+          path: .release
       - name: Install current npm for trusted publication
         run: npm install --global npm@12.0.2
-      - name: Publish the immutable package with provenance
+      - name: Publish the immutable qualified archive with provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_BOOTSTRAP_TOKEN || secrets.NPM_TOKEN }}
+          RELEASE_VERSION: ${{ needs.qualify.outputs.version }}
+          RELEASE_INTEGRITY: ${{ needs.qualify.outputs.integrity }}
         run: |
-          version="$(node -p "require('./package.json').version")"
-          if npm view "@lapis-notes/lapis-plugin-terminal@$version" version --registry=https://registry.npmjs.org >/dev/null 2>&1; then
-            echo "The exact immutable version is already published."
+          published=$(npm view "@lapis-notes/lapis-plugin-terminal@$RELEASE_VERSION" dist.integrity --registry=https://registry.npmjs.org 2>/dev/null || true)
+          if [ -n "$published" ]; then
+            test "$published" = "$RELEASE_INTEGRITY" || { echo 'Published version has different immutable bytes' >&2; exit 1; }
+            echo "The exact immutable archive is already published."
             exit 0
           fi
           if [ -n "$NODE_AUTH_TOKEN" ]; then
@@ -76,29 +111,62 @@ jobs:
           else
             echo "No bootstrap token is present; npm will use the registered trusted publisher."
           fi
-          npm publish --access public --provenance --registry=https://registry.npmjs.org
-      - name: Verify registry installation and provenance
+          archives=(.release/*.tgz)
+          test "${#archives[@]}" = 1
+          npm publish "${archives[0]}" --access public --provenance --registry=https://registry.npmjs.org
+
+  verify-registry:
+    name: Verify registry installation and provenance
+    needs: [qualify, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RELEASE_VERSION: ${{ needs.qualify.outputs.version }}
+      RELEASE_INTEGRITY: ${{ needs.qualify.outputs.integrity }}
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm install --global npm@12.0.2
+      - name: Wait for the exact registry archive
         run: |
-          version="$(node -p "require('./package.json').version")"
-          for attempt in $(seq 1 12); do
-            published="$(npm view "@lapis-notes/lapis-plugin-terminal@$version" version --registry=https://registry.npmjs.org 2>/dev/null || true)"
-            if [ "$published" = "$version" ]; then
+          for attempt in $(seq 1 30); do
+            published=$(npm view "@lapis-notes/lapis-plugin-terminal@$RELEASE_VERSION" dist.integrity --registry=https://registry.npmjs.org 2>/dev/null || true)
+            if [ -n "$published" ]; then
+              test "$published" = "$RELEASE_INTEGRITY" || { echo 'Registry archive differs from qualified bytes' >&2; exit 1; }
               break
             fi
-            if [ "$attempt" = 12 ]; then
-              echo "Terminal $version did not become visible on npm" >&2
+            if [ "$attempt" = 30 ]; then
+              echo "Terminal $RELEASE_VERSION did not become visible on npm" >&2
               exit 1
             fi
             sleep 10
           done
+      - name: Wait for npm attestation propagation
+        run: |
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 10 --max-time 15 --retry-max-time 360 \
+            "https://registry.npmjs.org/-/npm/v1/attestations/@lapis-notes%2flapis-plugin-terminal@$RELEASE_VERSION" \
+            -o "$RUNNER_TEMP/terminal-attestations.json"
+      - name: Install and verify registry signatures and provenance
+        run: |
           verify_dir="$RUNNER_TEMP/terminal-consumer"
           mkdir -p "$verify_dir"
           cd "$verify_dir"
           npm init --yes
-          npm install --ignore-scripts --package-lock=true "@lapis-notes/lapis-plugin-terminal@$version"
+          npm install --ignore-scripts --package-lock=true "@lapis-notes/lapis-plugin-terminal@$RELEASE_VERSION"
           test -f node_modules/@lapis-notes/lapis-plugin-terminal/dist/ghostty-vt.wasm
           npm audit signatures --include-attestations
+
+  release:
+    name: Create verified GitHub release
+    needs: [verify-registry]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
       - name: Create the source-bound GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
+        run: gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
