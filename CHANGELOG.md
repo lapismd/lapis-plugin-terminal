@@ -1,5 +1,12 @@
 # @lapis-notes/lapis-plugin-terminal
 
+## 0.10.1
+
+### Patch Changes
+
+- 16fa455: Use Add shortcut to start recording and Cancel to discard the draft. Terminal and Rex show each saved binding in a removable chip above the command row and add confirmed shortcuts alongside existing bindings. On macOS, the preview, chips and command list show ⌥ and ⌃ for Option and Control.
+- e67e1d6: Refresh saved shortcut chips on command registry events and keep Normal Terminal pane headers visible at short bottom-panel heights.
+
 ## 0.10.0
 
 ### Minor Changes
