@@ -27,6 +27,8 @@
   }
   :scope :is(button, input, select) {
     font: inherit;
+  }
+  :scope :is(button:not([data-ui-component]), input, select) {
     color: inherit;
   }
   :scope button {
@@ -251,7 +253,16 @@
     padding: 12px;
     overflow-wrap: anywhere;
   }
-  .binding-editor > button {
+  .binding-field {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) fit-content(50%);
+    gap: 8px;
+    height: auto;
+    min-height: 40px;
+    padding: 4px 4px 4px 10px;
+    --ui-workspace-icon-size: 16px;
+  }
+  .binding-field > button {
     height: auto;
     min-height: 32px;
     white-space: normal;
@@ -261,6 +272,9 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 4px;
+  }
+  .binding-actions [data-variant="secondary"]:disabled {
+    opacity: 0.8;
   }
   .binding-actions > :last-child {
     margin-inline-start: auto;
