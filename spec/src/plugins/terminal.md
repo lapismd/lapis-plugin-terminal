@@ -54,17 +54,13 @@ features through `TerminalMuxPlugin` ([Rex in other hosts](terminal-rex-embeddin
 | LPT-036 | A mux client MAY report its own Rex as `location` (`local` or `forwarded`) and `rexHostId`, and MAY offer `hosts`, an optional `TerminalMuxHosts` capability to list, add, update, probe, trust, connect and remove Rex hosts reached over SSH, plus a stable `client(hostId)` per host. When `mux` exists, the plugin MUST register a declarative "Rex hosts" settings section whose source reads from the client and is never persisted to the settings file. Its first field MUST describe the host's own Rex as read-only status: on this machine, through an SSH forward, or not configured, and a second field MUST offer its full Rex host ID as a copy button. When `hosts` exists, an object table MUST list each added host with an editable name and `user@host[:port]` address, its public key to copy, and a short status, with row actions to save, verify the host key, connect and remove. Saving a new row MUST generate a key unless a private key was pasted into the section's full-width key field, which MUST be sent once with that row and cleared. Verifying MUST probe the host and confirm its fingerprint before trusting it and connecting, and removing a saved host MUST ask first. Problems MUST show fixed text for each code, and the UI MUST NOT display a private key, a path from an error, or remote output. Clients without `hosts` MUST hide host management. |
 | LPT-037 | Each added host MUST mirror through its own client, store and leaves. `rex-attach-session` MUST list sessions from the host's own Rex and every trusted added host that answers, labelled by host, and `rex-new-session` MUST ask for the target when more than one is available. A `terminal-mux` leaf MUST address the client its `hostId` names, and MUST close as gone when that host no longer exists. Layout, pane and close commands MUST act on the active leaf's client. A session created on an added host MUST NOT send a working directory. |
 
-Native hosted consumers inject the public `TerminalSessionClient` through the
-existing `TerminalPlugin` constructor. The plugin keeps Ghostty, views and
-settings; authenticated transport, admitted cwd policy and PTY process lifetime
-remain host-owned. Peer ranges retain the qualified API 0.2/0.4/0.6 and Design
-Core 0.12/0.13 contracts while admitting the published API 0.10/0.11/0.12 and
-Design Core 0.14/0.15/0.16 host cohorts: Lapis Desktop (API 0.10, Design Core
-0.14) and Lapis Server (API 0.12, Design Core 0.16). Release validation builds
-against API 0.12.0, UI 0.2.11 and Design Core 0.16.0 before the exact tagged
-package is published to npm with provenance; each host proves its own cohort in
-its consumer acceptance. A cohort is admitted only once a host consumes it, so
-Design Core 0.17 stays outside the range until a consumer validates it.
+Native hosted consumers inject the public `TerminalSessionClient` into
+`TerminalPlugin`. The plugin owns Ghostty, views and settings. Hosts own
+authenticated transport, working-directory admission and PTY lifetime.
+Supported API cohorts are 0.2, 0.4, 0.6 and 0.10 through 0.13. Supported
+Design Core cohorts are 0.12 through 0.16. Desktop uses API 0.10 and Design
+Core 0.14. Server uses API 0.13 and Design Core 0.16. Release checks use API
+0.13.0, UI 0.2.11 and Design Core 0.16.0. Each host validates its cohort.
 
 ## Leaf-owned creation
 
