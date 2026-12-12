@@ -4,20 +4,34 @@ type Field = Extract<
   NonNullable<PluginSettingsDefinition["section"]["fields"]>[number],
   { type: "enum" | "number" | "integer" | "boolean" | "string" }
 >;
-function choice(id: string, title: string, values: string[], initial = values[0]!): Field {
+function choice(
+  id: string,
+  title: string,
+  description: string,
+  values: string[],
+  initial = values[0]!,
+): Field {
   return {
     id,
     title,
+    description,
     type: "enum",
     default: initial,
     options: values.map((value) => ({ value, label: value })),
   };
 }
-function number(id: string, title: string, value: number, minimum: number, maximum: number): Field {
-  return { id, title, type: "integer", default: value, minimum, maximum };
+function number(
+  id: string,
+  title: string,
+  description: string,
+  value: number,
+  minimum: number,
+  maximum: number,
+): Field {
+  return { id, title, description, type: "integer", default: value, minimum, maximum };
 }
-function toggle(id: string, title: string, value: boolean): Field {
-  return { id, title, type: "boolean", default: value };
+function toggle(id: string, title: string, description: string, value: boolean): Field {
+  return { id, title, description, type: "boolean", default: value };
 }
 export const fonts = [
   "Andale Mono",
@@ -51,35 +65,104 @@ const groups = [
       choice(
         "placement",
         "Toolbar position",
+        "Place tabs above or below the panes, or in a sidebar on either side.",
         placements.map(({ position }) => position),
       ),
-      toggle("confirmClose", "Confirm before closing a pane", true),
+      toggle(
+        "confirmClose",
+        "Confirm before closing a pane",
+        "Require a second click on the close button to close a pane.",
+        true,
+      ),
     ],
   },
   {
     id: "typography",
     title: "Typography",
     fields: [
-      choice("family", "Terminal font", fonts, "Menlo"),
-      choice("face", "Font style", ["Regular", "Bold", "Italic"]),
-      number("size", "Font size (pt)", 12, 7, 36),
-      number("height", "Line height adjustment (%)", 0, -20, 100),
+      choice(
+        "family",
+        "Terminal font",
+        "Choose the typeface for text inside terminal panes.",
+        fonts,
+        "Menlo",
+      ),
+      choice(
+        "face",
+        "Font style",
+        "Choose the style used for ordinary terminal text.",
+        ["Regular", "Bold", "Italic"],
+      ),
+      number(
+        "size",
+        "Font size (pt)",
+        "Set the size of text inside terminal panes. The default is 12 pt.",
+        12,
+        7,
+        36,
+      ),
+      number(
+        "height",
+        "Line height adjustment (%)",
+        "Increase or decrease the space between rows. Zero uses the font’s usual line height.",
+        0,
+        -20,
+        100,
+      ),
     ],
   },
   {
     id: "advanced-font",
     title: "Advanced font settings",
     fields: [
-      number("spacing", "Character spacing (px)", 0, -2, 8),
-      toggle("ligatures", "Ligatures", true),
-      toggle("smoothing", "Font smoothing", true),
-      choice("emphasis", "Render bold and italic", ["Both", "Bold only", "Italic only", "Neither"]),
-      choice("boldFace", "Bold face", ["Automatic (Bold)", "Regular"]),
-      choice("italicFace", "Italic face", ["Automatic (Italic)", "Regular"]),
-      choice("boldItalicFace", "Bold italic face", ["Automatic (Bold Italic)", "Regular"]),
+      number(
+        "spacing",
+        "Character spacing (px)",
+        "Add or remove space between characters. Zero uses the font’s usual spacing.",
+        0,
+        -2,
+        8,
+      ),
+      toggle(
+        "ligatures",
+        "Ligatures",
+        "Let supported fonts draw sequences such as -> as a single symbol.",
+        true,
+      ),
+      toggle(
+        "smoothing",
+        "Font smoothing",
+        "Soften the edges of terminal characters.",
+        true,
+      ),
+      choice(
+        "emphasis",
+        "Render bold and italic",
+        "Choose which styles to display when a program requests bold or italic text.",
+        ["Both", "Bold only", "Italic only", "Neither"],
+      ),
+      choice(
+        "boldFace",
+        "Bold face",
+        "Use the font’s bold face or keep bold text in the regular face.",
+        ["Automatic (Bold)", "Regular"],
+      ),
+      choice(
+        "italicFace",
+        "Italic face",
+        "Use the font’s italic face or keep italic text in the regular face.",
+        ["Automatic (Italic)", "Regular"],
+      ),
+      choice(
+        "boldItalicFace",
+        "Bold italic face",
+        "Choose the face for text that combines bold and italic, such as emphasized headings.",
+        ["Automatic (Bold Italic)", "Regular"],
+      ),
       {
         id: "fallback",
         title: "Fallback fonts",
+        description: "List fonts in the order to try for missing characters, separated by commas.",
         type: "string",
         default: "monospace",
       } satisfies Field,
@@ -89,11 +172,38 @@ const groups = [
     id: "tabs-activity",
     title: "Tabs and activity",
     fields: [
-      number("icons", "Show tab icons", 3, 0, 5),
-      choice("color", "Use color for tab icons", ["Always", "Selected tab", "Never"]),
-      toggle("fill", "Tabs fill available space", false),
-      toggle("indicators", "Show activity in tabs", true),
-      toggle("idle", "Include idle processes in activity", true),
+      number(
+        "icons",
+        "Show tab icons",
+        "Limit how many pane icons appear on each tab. Set to zero to hide them.",
+        3,
+        0,
+        5,
+      ),
+      choice(
+        "color",
+        "Use color for tab icons",
+        "Choose which tabs display their icons in color.",
+        ["Always", "Selected tab", "Never"],
+      ),
+      toggle(
+        "fill",
+        "Tabs fill available space",
+        "Stretch tabs across the available width when they appear above or below the panes.",
+        false,
+      ),
+      toggle(
+        "indicators",
+        "Show activity in tabs",
+        "Show a status indicator on a tab when a program is working or needs attention.",
+        true,
+      ),
+      toggle(
+        "idle",
+        "Include idle processes in activity",
+        "Keep programs that report an idle status in the Activity list.",
+        true,
+      ),
     ],
   },
 ];

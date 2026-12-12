@@ -47,7 +47,22 @@ export const NormalTerminal: Story = {
 };
 export const InlinePalette: Story = { args: { initial: "palette" } };
 export const FontActions: Story = { args: { initial: "fonts" } };
-export const PluginSettings: Story = { args: { initial: "page" } };
+export const PluginSettings: Story = {
+  args: { initial: "page" },
+  play: async ({ canvasElement }) => {
+    const body = canvasElement.ownerDocument.body;
+    await within(body).findByRole("slider", { name: "Font size (pt)" }, { timeout: 15000 });
+    const settings = body.querySelectorAll<HTMLElement>(
+      '[data-ui-part="setting-item"][data-setting-id^="terminal.appearance."]',
+    );
+    expect(settings.length).toBeGreaterThan(0);
+    for (const setting of settings) {
+      const description = within(setting).getByRole("paragraph");
+      expect(description).toBeVisible();
+      expect(description).toHaveTextContent(/\S/);
+    }
+  },
+};
 export const ShowActivity: Story = { args: { initial: "activity" } };
 export const DisconnectedActivity: Story = { args: { initial: "activity", offline: true } };
 export const Dark: Story = { args: { initial: "palette" }, globals: { colorMode: "dark" } };
