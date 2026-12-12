@@ -245,39 +245,58 @@
   .activity-row span small {
     display: block;
   }
-  .binding-editor {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    min-width: 0;
+  :scope .command-dialog.binding-dialog {
+    width: min(42rem, calc(100vw - 16px));
+    max-width: calc(100vw - 16px);
+  }
+  .binding-heading {
+    justify-content: flex-start;
     gap: 8px;
-    padding: 12px;
-    overflow-wrap: anywhere;
   }
-  .binding-field {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) fit-content(50%);
-    gap: 8px;
-    height: auto;
-    min-height: 40px;
-    padding: 4px 4px 4px 10px;
-    --ui-workspace-icon-size: 16px;
+  .binding-heading button {
+    border-radius: 50%;
   }
-  .binding-field > button {
-    height: auto;
-    min-height: 32px;
-    white-space: normal;
-  }
-  .binding-actions {
+  .binding-row {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
+    gap: 8px;
+    padding: 16px 12px;
+    min-width: 0;
+  }
+  .binding-command {
+    flex: 1 1 32%;
+    min-width: 0;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+  .binding-chips {
+    display: flex;
+    align-items: center;
     gap: 4px;
+    min-width: 0;
+    max-width: 45%;
+    overflow-x: auto;
   }
-  .binding-actions [data-variant="secondary"]:disabled {
+  .binding-chip {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 3px;
+    padding-inline: 7px 3px;
+    border-radius: var(--ui-workspace-radius-small, 5px);
+    background: var(--ui-workspace-muted, var(--wash));
+    font-weight: 600;
+  }
+  .binding-recorder {
+    flex: 0 1 9rem;
+    min-width: 5em;
+    min-height: 32px;
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .binding-save:disabled {
     opacity: 0.8;
-  }
-  .binding-actions > :last-child {
-    margin-inline-start: auto;
   }
   .activity-list {
     padding: 4px 7px 7px;
