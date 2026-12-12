@@ -121,3 +121,9 @@ packaged-runtime qualification. It adds host launch control, reconnect and the
 command terminal client (LPT-045 to LPT-048), and it appends the API 0.10 to
 0.12 and Design Core 0.14 to 0.16 cohorts through the authored widen-only peer
 path. Its release commit consumes both minor changesets into CHANGELOG.md.
+
+The 0.9.1 patch release uses the same immutable v-tag workflow after source and
+packaged-runtime qualification. It delivers a command's start request to the
+terminal view instead of its view state (LPT-045), so disabling and re-enabling
+the plugin launches no shell. Its release commit consumes the patch changeset
+into CHANGELOG.md.

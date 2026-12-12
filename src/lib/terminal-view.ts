@@ -39,6 +39,11 @@ export class TerminalView extends View {
     return `Terminal ${this.state.terminalNumber ?? 1}`;
   }
 
+  /** A user command's start request for this view's shell (LPT-045). */
+  requestStart(): void {
+    this.#sessionOwner.requestStart();
+  }
+
   getIcon(): string {
     return "square-terminal";
   }
@@ -60,7 +65,9 @@ export class TerminalView extends View {
     if (typeof state.sessionId === "string") {
       this.#sessionOwner.restore(state.sessionId);
     }
-    if (state.start === true) this.#sessionOwner.requestStart();
+    // The workspace keeps requested state on the leaf, so a start request in
+    // view state would relaunch every re-created view (LPT-045). Commands call
+    // `requestStart()` instead; a stray `start` key is dropped.
     const { start: _start, ...restored } = state;
     await super.setState(
       {

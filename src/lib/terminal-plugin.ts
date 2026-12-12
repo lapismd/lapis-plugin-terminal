@@ -205,12 +205,11 @@ export class TerminalPlugin extends Plugin implements TerminalMuxPluginHost {
     }
     await leaf.setViewState({
       type: TERMINAL_VIEW_TYPE,
-      state: {
-        terminalNumber: this.reserveTerminalNumber(),
-        // Only user commands ask for a shell; a seeded leaf never does.
-        ...(activate ? { start: true } : {}),
-      },
+      state: { terminalNumber: this.reserveTerminalNumber() },
     });
+    // Only user commands ask for a shell; a seeded leaf never does. The
+    // request goes to the view, never into persisted leaf state (LPT-045).
+    if (activate && leaf.view instanceof TerminalView) leaf.view.requestStart();
     return leaf;
   }
 

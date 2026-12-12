@@ -12,6 +12,7 @@ export class TerminalSessionOwner {
   #pending: Promise<TerminalSessionSummary> | null = null;
   #closed = false;
   #startRequested = false;
+  #starters = new Set<() => void>();
   constructor(
     private readonly sessions: TerminalSessionClient,
     private readonly changed: (id: string | null) => void = () => {},
@@ -26,8 +27,15 @@ export class TerminalSessionOwner {
   get startRequested(): boolean {
     return this.#startRequested;
   }
+  /** Ask for a shell; a panel already waiting at Start begins at once. */
   requestStart(): void {
     this.#startRequested = true;
+    for (const start of [...this.#starters]) start();
+  }
+  /** A waiting panel's Start action; returns its disposer. */
+  onStart(start: () => void): () => void {
+    this.#starters.add(start);
+    return () => this.#starters.delete(start);
   }
   restore(id: string): void {
     if (!this.#id && !this.#pending) this.#id = id;

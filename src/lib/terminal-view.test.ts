@@ -115,3 +115,27 @@ it("persists a bound session in layout snapshots", async () => {
   await view.setState({ terminalNumber: 1, sessionId: "bound" });
   expect(view.getState()).toEqual({ terminalNumber: 1, sessionId: "bound" });
 });
+
+it("never restores a start request from view state (LPT-045)", async () => {
+  vi.mocked(mount).mockClear();
+  const plugin = {
+    reserveTerminalNumber: () => 1,
+    sessions: { launch: "explicit", onExit: vi.fn(() => vi.fn()) },
+  } as unknown as TerminalPlugin;
+  const leaf = { app: {}, containerEl: {} } as WorkspaceLeaf;
+  const view = new TerminalView(leaf, plugin);
+  // The workspace may hand a re-created view the state it was first opened with.
+  await view.setState({ terminalNumber: 1, start: true });
+  view.onload();
+  const owner = vi.mocked(mount).mock.calls[0][1]!.context!.get(
+    TERMINAL_SESSION_OWNER,
+  ) as TerminalSessionOwner;
+  expect(owner.startRequested).toBe(false);
+  expect(view.getState()).toEqual({ terminalNumber: 1 });
+  const started = vi.fn();
+  owner.onStart(started);
+  view.requestStart();
+  expect(owner.startRequested).toBe(true);
+  expect(started).toHaveBeenCalledOnce();
+  expect(view.getState()).toEqual({ terminalNumber: 1 });
+});
