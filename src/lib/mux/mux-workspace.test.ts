@@ -31,7 +31,12 @@ function setup(settings: Partial<TerminalPluginSettings> = {}, remoteHostId?: st
   const makeLeaf = (state: TerminalMuxViewState): MuxWindowLeaf => {
     const leaf: MuxWindowLeaf = {
       muxState: state,
-      select(next) { Object.assign(state, next); },
+      select(next) {
+        const moved = state.sessionId !== next.sessionId;
+        if (moved) workspace.unregister(leaf);
+        Object.assign(state, next);
+        if (moved) workspace.register(leaf);
+      },
       close: vi.fn(() => {
         leaves.splice(leaves.indexOf(leaf), 1);
         workspace.unregister(leaf);
@@ -76,6 +81,26 @@ describe("mux workspace leaf lifecycle (LPT-023, LPT-026)", () => {
     expect(leaves).toEqual([leaf]);
     expect(leaf.muxState.windowId).toBe(windowIds()[0]);
     expect(opened).toHaveLength(1);
+  });
+
+  it("moves the last tab to a session without replacing the originating leaf", async () => {
+    const { workspace, leaves, opened, mux, control, windowIds, runDeferred } = setup({}, undefined, false);
+    control.seedSession({sessionId:"dest", label:"Destination", windows:[]});
+    await workspace.attachSession("s");
+    const leaf = leaves[0]!;
+    await mux.closeWindow({sessionId:"s", windowId:windowIds()[0]!});
+    await flush();
+    const id = leaf.muxState.windowId;
+    const pane = Object.values(control.snapshot("s").panes)[0]!;
+    await workspace.transferWindow(leaf, "dest");
+    runDeferred();
+    expect(leaves).toEqual([leaf]);
+    expect(opened).toHaveLength(1);
+    expect(leaf.muxState).toMatchObject({sessionId:"dest",windowId:id});
+    const dest = workspace.store()!.view("dest")!;
+    expect(dest.panes[pane.paneId]!.streamId).not.toBe(pane.streamId);
+    expect(workspace.store()!.isAttached("s")).toBe(false);
+    expect(control.snapshot("s").windows).toEqual([]);
   });
 
   it("opens in the main area by default and honours the bottom-panel setting", async () => {

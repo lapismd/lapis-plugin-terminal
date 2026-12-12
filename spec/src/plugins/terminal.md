@@ -158,3 +158,5 @@ Release 0.8.0 adds `TerminalMuxPlugin` and the command transport mux client
 Release 0.9.0 adds host launch control, reconnect and the command terminal
 client (LPT-045 to LPT-048) and widens the host peer cohorts.
 npm, runtime and manifest versions must match.
+
+Compatible providers support palette tab reordering and transfers between sessions on one host (LPT-044).

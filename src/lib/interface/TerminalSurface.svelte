@@ -5,6 +5,7 @@
     | "fonts"
     | "cursor"
     | "sessions"
+    | "move-session"
     | "activity"
     | "binding"
     | "rename-tab"
@@ -128,6 +129,18 @@
           ],
   );
   $effect(() => {
+    if (panel === "move-session") {
+      const client = context?.store.client;
+      const workspace = plugin.muxFor(hostId);
+      let current = true;
+      listedSessions = [];
+      void client?.listSessions().then((entries) => {
+        if (current) listedSessions = entries.filter((item) => item.sessionId !== session).map((item) => ({
+          target: { hostId: hostId ?? null, label: "", workspace }, session: item,
+        }));
+      }).catch(report);
+      return () => { current = false; };
+    }
     if (plain || !(panel === "activity" || panel === "palette" || panel === "sessions" || vertical))
       return;
     let current = true;
@@ -316,6 +329,12 @@
     await close();
     await next.select();
   }
+  async function transfer(destination: string) {
+    const origin = leaf.view as MuxWindowView;
+    const workspace = plugin.muxFor(hostId);
+    await close();
+    await workspace.transferWindow(origin, destination);
+  }
   async function navigateSession(offset: number) {
     if (!context) return;
     const sessions = await context.store.client.listSessions();
@@ -328,6 +347,13 @@
   function enabled(id: string) {
     const cmd = interfaceCommands.find((item) => item.id === id);
     if (!cmd || (cmd.rex && (plain || offline || !view))) return false;
+    if (id.startsWith("move-tab-")) {
+      if (!context?.store.client.moveWindow || !view) return false;
+      const index = view.windows.findIndex((tab) => tab.windowId === windowId);
+      if (id === "move-tab-left") return index > 0;
+      if (id === "move-tab-right") return index >= 0 && index < view.windows.length - 1;
+      return index >= 0;
+    }
     if (id === "close-tab") return (plain || !offline) && !!currentTabClose();
     if (id === "previous-tab" || id === "next-tab")
       return plain ? shells.length > 1 : !offline && (view?.windows.length ?? 0) > 1;
@@ -348,6 +374,28 @@
       case "command-palette":
         open("palette");
         break;
+      case "move-tab-left":
+      case "move-tab-right": {
+        if (!view || !context?.store.client.moveWindow) break;
+        const index = view.windows.findIndex((tab) => tab.windowId === windowId);
+        const anchor = view.windows[index + (id === "move-tab-left" ? -1 : 2)];
+        await context.store.client.moveWindow({ sessionId: session, windowId, toSessionId: session, beforeWindowId: anchor?.windowId });
+        await close(true);
+        break;
+      }
+      case "move-tab-to-session":
+        open("move-session");
+        break;
+      case "move-tab-to-previous-session":
+      case "move-tab-to-next-session": {
+        if (!context) break;
+        const entries = await context.store.client.listSessions();
+        const index = entries.findIndex((entry) => entry.sessionId === session);
+        if (index < 0 || entries.length < 2) break;
+        const delta = id === "move-tab-to-next-session" ? 1 : -1;
+        await transfer(entries[(index + delta + entries.length) % entries.length]!.sessionId);
+        break;
+      }
       case "change-session":
         open("sessions");
         break;
@@ -459,6 +507,10 @@
         void close().then(() => action?.()).catch(report);
       },
     }];
+    if (panel === "move-session") return listedSessions.map(({session: item}) => ({
+      id: item.sessionId, label: item.label || item.sessionId,
+      action: () => void transfer(item.sessionId).catch(report),
+    }));
     const sessions = listedSessions.map(({ target, session: item }) => ({
       id: JSON.stringify(["session", target.hostId, item.sessionId]),
       searchOnly: panel !== "sessions",
@@ -535,7 +587,7 @@
       event.key === "Escape" &&
       event.target instanceof HTMLInputElement &&
       event.target.value &&
-      ["palette", "fonts", "cursor", "sessions"].includes(panel)
+      ["palette", "fonts", "cursor", "sessions", "move-session"].includes(panel)
     )
       return;
     if (panel && event.key === "Escape") {
@@ -545,6 +597,7 @@
         panel === "fonts" ||
         panel === "cursor" ||
         panel === "sessions" ||
+        panel === "move-session" ||
         panel === "close-tab" ||
         panel === "rename-tab" ||
         panel === "rename-session"
@@ -904,10 +957,10 @@
                   ? "Select Cursor Style…"
                   : panel === "fonts"
                     ? "Select Terminal Font…"
-                    : panel === "sessions"
+                    : panel === "sessions" || panel === "move-session"
                       ? "Select Session…"
                       : "Search commands…"}
-                contextLabel={panel === "close-tab" ? "Close Tab" : panel === "cursor"
+                contextLabel={panel === "move-session" ? "Move Tab to Session" : panel === "close-tab" ? "Close Tab" : panel === "cursor"
                   ? "Cursor Style"
                   : panel === "fonts"
                     ? "Terminal Font"
