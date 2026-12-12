@@ -171,6 +171,7 @@ const appearanceCommands = ["command-palette", "change-session", "rename-session
   "previous-tab", "next-tab", "previous-session", "next-session", "close-tab",
   "remote-host", "new-session", "new-tab", "show-activity", "change-cursor", "change-font", "increase-font",
   "decrease-font", "reset-font", "tabs-above", "tabs-below", "tabs-left", "tabs-right",
+  "move-tab-left", "move-tab-right", "move-tab-to-session", "move-tab-to-previous-session", "move-tab-to-next-session",
   "group-activity-session", "group-activity-status", "plugin-settings"];
 const commandIds = (app: FakeAppShape) => [...app.commands.keys()];
 
