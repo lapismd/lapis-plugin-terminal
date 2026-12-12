@@ -701,6 +701,8 @@ export const CloseConfirmation: Story = {
     }
     await userEvent.click(first);
     expect(first).toHaveAttribute("data-armed", "true");
+    expect(getComputedStyle(first).color).toBe("rgb(255, 255, 255)");
+    expect(getComputedStyle(first.querySelector("svg")!).color).toBe("rgb(255, 255, 255)");
     expect(ui.getAllByTestId("mux-pane")).toHaveLength(2);
     expect(body.queryByRole("alertdialog")).toBeNull();
     await waitFor(() =>
@@ -730,6 +732,8 @@ export const CloseConfirmation: Story = {
     strip.getAllByRole("tab")[0]!.focus();
     await userEvent.click(close);
     expect(close).toHaveAttribute("data-armed", "true");
+    expect(getComputedStyle(close).color).toBe("rgb(255, 255, 255)");
+    expect(getComputedStyle(close.querySelector("svg")!).color).toBe("rgb(255, 255, 255)");
     expect(body.queryByRole("alertdialog")).toBeNull();
     await waitFor(() =>
       expect(canvasElement.ownerDocument.querySelector('[data-slot="tooltip-content"]')).toHaveTextContent(
@@ -746,6 +750,11 @@ export const CloseConfirmation: Story = {
     await userEvent.keyboard("{Delete}");
     await waitFor(() => expect(close).not.toBeInTheDocument());
   },
+};
+
+export const DarkCloseConfirmation: Story = {
+  ...CloseConfirmation,
+  globals: { colorMode: "dark" },
 };
 
 async function ready(canvasElement: HTMLElement) {
