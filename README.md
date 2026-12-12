@@ -175,11 +175,14 @@ a version PR when LAPIS_DEPENDENCY_VERSION_PR_ENABLED is true. The versioning
 command synchronizes the npm package, runtime manifest, plugin source and
 specification validator identity.
 
-After the release PR passes and merges, a matching version tag starts the
-Publish npm package workflow. It qualifies the source and packed runtime, publishes
-through the protected npm environment, verifies provenance and creates the
-GitHub release. Hosts adopt the released package through registry semver
-dependencies and lockfile updates.
+After the release PR passes and merges, successful main CI automatically tags
+the unpublished stable version when no changesets remain. The dependency App
+creates the tag so it starts the Publish npm package workflow. Separate jobs
+qualify and pack the source, publish the verified archive through the protected
+npm environment, verify registry installation and provenance, then create the
+GitHub release. Registry verification can be retried independently when npm is
+slow. Hosts adopt the released package through registry semver dependencies and
+lockfile updates.
 
 ## Repository layout
 

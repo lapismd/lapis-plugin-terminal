@@ -11,6 +11,8 @@ action to the provider as a command and re-renders from the next revision.
 A host that keeps its own `terminal` plugin loads only these multiplexer
 features through `TerminalMuxPlugin` ([Rex in other hosts](terminal-rex-embedding.md)).
 
+Stable package publication follows Changesets version preparation: successful main CI creates the immutable version tag when no changesets remain and npm does not yet contain that version. The protected tag workflow retains source, package, installation and provenance qualification.
+
 ## Requirements
 
 | ID      | Requirement |
