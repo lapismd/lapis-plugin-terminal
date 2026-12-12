@@ -111,8 +111,10 @@ backward-compatible contract change: hosts that send none keep the generic
 terminal icon and show no activity. Its release commit consumes the minor
 changeset into CHANGELOG.md.
 
-The 0.8.0 minor changeset adds `TerminalMuxPlugin` and the command transport
-client (LPT-042 to LPT-044) without changing any published peer range. The
+The 0.8.0 minor release uses the same immutable v-tag workflow after source and
+packaged-runtime qualification. It adds `TerminalMuxPlugin` and the command
+transport client (LPT-042 to LPT-044) without changing any published peer
+range, and its release commit consumes the minor changeset into CHANGELOG.md. The
 source intake verifier rejects public peer contract changes, so widening the
 API and Design Core peers for new host cohorts needs a reviewed intake policy
 change before the manifest can change.

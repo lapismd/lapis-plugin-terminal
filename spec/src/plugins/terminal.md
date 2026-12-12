@@ -149,4 +149,6 @@ Release 0.6.1 draws a pane another client sizes at the grid that client imposes
 Release 0.6.2 disables the float toggle on a window's only tiled pane (LPT-031).
 Release 0.7.0 adds application icons and live program status (LPT-038 to
 LPT-041).
+Release 0.8.0 adds `TerminalMuxPlugin` and the command transport mux client
+(LPT-042 to LPT-044).
 npm, runtime and manifest versions must match.
