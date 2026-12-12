@@ -17,7 +17,9 @@
   import type { Hotkey, WorkspaceLeaf } from "@lapis-notes/api";
   import { getWorkspaceHostBinding } from "@lapis-notes/api/workspace-host";
   import { createSubscriber } from "svelte/reactivity";
-  import type { ComponentProps } from "svelte";
+  import type { MuxWindowView } from "../mux/mux-window-view";
+  import type { TerminalView } from "../terminal-view";
+  import type { App } from "@lapis-notes/api";
   import type { TerminalPlugin } from "../terminal-plugin";
   import type { TerminalMuxPlugin } from "../terminal-mux-plugin";
   import type { MuxRenderContext } from "../mux/mux-render-context";
@@ -41,7 +43,7 @@
   import { WorkspaceIcon } from "@lapismd/design-core/workspace/icon";
   import MuxWindowHeader from "../mux/mux-window-header.svelte";
   import MuxWindow from "../mux/mux-window.svelte";
-  import TerminalPanel from "../terminal-panel.svelte";
+  import ShellTabPanel from "./ShellTabPanel.svelte";
   import MuxActivity from "../mux/mux-activity.svelte";
   import { windowActivity } from "../mux/program-activity";
 
@@ -69,7 +71,7 @@
     hostId?: string;
     session?: string;
     windowId?: string;
-    plainPanel?: ComponentProps<typeof TerminalPanel>;
+    plainPanel?: { app: App; plugin: TerminalPlugin; view: TerminalView };
   } = $props();
   let plain = $derived(Boolean(plainPanel));
   let offline = $derived(plain ? !plugin.sessions.available : !context?.store.client.available);
@@ -81,7 +83,29 @@
   });
   let shells = $derived.by(() => {
     observeLayout();
-    return plain ? plugin.app.workspace.getLeavesOfType("terminal") : [];
+    if (!plainPanel) return [];
+    const owner = plainPanel.view;
+    const local = owner.tabs.items.map((tab) => ({
+      id: leaf.id + "/" + tab.number,
+      label: "Terminal " + tab.number,
+      selected: owner.tabs.selected === tab.number,
+      select: () => owner.selectTab(tab),
+      close: () => owner.closeTab(tab),
+    }));
+    if (!prefs.values.workspaceTabs) return local;
+    return [
+      ...local,
+      ...plugin.app.workspace
+        .getLeavesOfType("terminal")
+        .filter((item) => item !== leaf)
+        .map((item) => ({
+          id: item.id,
+          label: item.getDisplayText(),
+          selected: false,
+          select: () => void plugin.app.workspace.revealLeaf(item),
+          close: () => item.detach(),
+        })),
+    ];
   });
   let surface = $state<HTMLElement>();
   let panel = $state<TerminalPanelName>(null);
@@ -246,7 +270,7 @@
     const workspace = target?.workspace ?? plugin.muxFor(hostId);
     if (!workspace.available) return;
     if (pane) await workspace.mux?.focusPane({ sessionId: s, paneId: pane });
-    await workspace.revealWindow(s, id);
+    await workspace.revealWindow(s, id, leaf.view as MuxWindowView);
   }
   async function rename() {
     if (!renameValue.trim() || !context) return;
@@ -301,8 +325,10 @@
         break;
       case "new-tab":
         await close();
-        if (plainPanel) await plainPanel.plugin.createTerminal(leaf);
-        else if (context) {
+        if (plainPanel) {
+          if (prefs.values.workspaceTabs) await plainPanel.plugin.createTerminal(leaf);
+          else plainPanel.view.addTab();
+        } else if (context) {
           const result = await context.store.client.newWindow({ sessionId: session });
           await context.revealWindow?.(session, result.windowId);
         }
@@ -371,7 +397,9 @@
       detail: target.label,
       action: () => {
         void close();
-        void target.workspace.attachSession(item.sessionId).catch(report);
+        void target.workspace
+          .attachSession(item.sessionId, leaf.view as MuxWindowView)
+          .catch(report);
       },
     }));
     if (panel === "sessions") return sessions;
@@ -523,16 +551,16 @@
               {#each shells as item (item.id)}
                 <TerminalTab
                   id={item.id}
-                  label={item.getDisplayText()}
-                  selected={item === leaf}
-                  select={() => void plugin.app.workspace.revealLeaf(item)}
+                  label={item.label}
+                  selected={item.selected}
+                  select={item.select}
                   confirmClose={!!prefs.values.confirmClose}
-                  close={() => item.detach()}
+                  close={item.close}
                 >
                   {#snippet icon()}{#if Number(prefs.values.icons) > 0}<span
                         class="tiles"
                         class:mono={prefs.values.color === "Never" ||
-                          (prefs.values.color === "Selected tab" && item !== leaf)}
+                          (prefs.values.color === "Selected tab" && !item.selected)}
                         aria-hidden="true"
                         ><span class="tile"><WorkspaceIcon name="terminal" /></span></span
                       >{/if}{/snippet}
@@ -582,11 +610,11 @@
               {#each shells as item (item.id)}
                 <button
                   class="terminal-tab"
-                  class:active={item === leaf}
-                  aria-pressed={item === leaf}
-                  onclick={() => void plugin.app.workspace.revealLeaf(item)}
+                  class:active={item.selected}
+                  aria-pressed={item.selected}
+                  onclick={item.select}
                 >
-                  <WorkspaceIcon name="terminal" />{item.getDisplayText()}
+                  <WorkspaceIcon name="terminal" />{item.label}
                 </button>
               {/each}
             {:else}
@@ -668,24 +696,33 @@
       {/snippet}
 
       {#if plainPanel}
-        <div
-          class="terminal-body plain-shell terminal-pane-card"
-          inert={modal}
-          role="group"
-          aria-label={leaf.getDisplayText()}
-        >
-          <div class="terminal-pane-heading mux-pane-header">
-            <WorkspaceIcon name="terminal" /><span class="plain-pane-title"
-              >{leaf.getDisplayText()}</span
-            >
-            <PaneCloseButton
-              confirm={!!prefs.values.confirmClose}
-              lastPane
-              onclose={() => leaf.detach()}
+        {#each plainPanel.view.tabs.items as tab (tab.owner)}
+          <div
+            class="terminal-body plain-shell terminal-pane-card"
+            hidden={tab.number !== plainPanel.view.tabs.selected}
+            inert={modal || tab.number !== plainPanel.view.tabs.selected}
+            role="group"
+            aria-label={"Terminal " + tab.number}
+          >
+            <div class="terminal-pane-heading mux-pane-header">
+              <WorkspaceIcon name="terminal" /><span class="plain-pane-title"
+                >Terminal {tab.number}</span
+              >
+              <PaneCloseButton
+                confirm={!!prefs.values.confirmClose}
+                lastPane
+                onclose={() => plainPanel!.view.closeTab(tab)}
+              />
+            </div>
+            <ShellTabPanel
+              app={plainPanel.app}
+              plugin={plainPanel.plugin}
+              {tab}
+              changed={plainPanel.view.saveTabs}
+              exit={() => plainPanel!.view.closeTab(tab)}
             />
           </div>
-          <TerminalPanel {...plainPanel}>{#snippet toolbar()}{/snippet}</TerminalPanel>
-        </div>
+        {/each}
       {:else}
         <div class="terminal-body" inert={modal}>
           <MuxWindow {context} {provider} sessionId={session} {windowId}

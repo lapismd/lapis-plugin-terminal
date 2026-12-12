@@ -79,6 +79,7 @@ export const NormalTerminal: Story = {
     await waitFor(() => expect(ui.getByText("No reported status")).toBeVisible());
     await userEvent.keyboard("{Escape}");
     const tabs = within(ui.getByRole("toolbar", { name: "Workspace tabs" }));
+    const workspaceTabCount = tabs.getAllByRole("button", { name: /^Open .+ tab menu$/ }).length;
     expect(await tabs.findByText("Terminal 1", { exact: true })).toBeVisible();
     await userEvent.click(
       within(ui.getByRole("region", { name: "Terminal workspace" })).getByRole("button", {
@@ -86,6 +87,9 @@ export const NormalTerminal: Story = {
       }),
     );
     expect(await tabs.findByText("Terminal 2", { exact: true })).toBeVisible();
+    expect(tabs.getAllByRole("button", { name: /^Open .+ tab menu$/ })).toHaveLength(
+      workspaceTabCount,
+    );
     const terminal = within(ui.getByRole("region", { name: "Terminal workspace" }));
     await userEvent.click(terminal.getByRole("tab", { name: "Terminal 1" }));
     expect(await tabs.findByText("Terminal 1", { exact: true })).toBeVisible();
@@ -219,7 +223,7 @@ export const NavigateActivity: Story = {
     await userEvent.click(filter);
     expectRinglessInput(filter);
     const tabs = within(ui.getByRole("toolbar", { name: "Workspace tabs" }));
-    expect(tabs.getByText("Studio", { exact: true })).toBeVisible();
+    expect(tabs.getByText("Studio · Feature work", { exact: true })).toBeVisible();
     await userEvent.type(filter, "missing");
     expect(ui.getByText("No activity for this host")).toBeVisible();
     await userEvent.clear(filter);
@@ -229,6 +233,7 @@ export const NavigateActivity: Story = {
       expect(ui.getByRole("tab", { name: /Deploy/ })).toHaveAttribute("aria-selected", "true"),
     );
     expect(await tabs.findByText("Build server", { exact: true })).toBeVisible();
+    expect(tabs.getAllByRole("button", { name: /^Open .+ tab menu$/ })).toHaveLength(2);
     await userEvent.click(ui.getByRole("button", { name: "Command Palette" }));
     await userEvent.click(await ui.findByRole("option", { name: "Rename Session" }));
     const input = await ui.findByRole("textbox", { name: "Rename Session" });
@@ -353,7 +358,9 @@ export const Toolbar: Story = {
         ["Change Terminal Font", "Terminal Font"],
         ["Change Session…", "Session"],
       ]) {
-        await userEvent.click(await within(menu).findByRole("option", { name: new RegExp("^" + command) }));
+        await userEvent.click(
+          await within(menu).findByRole("option", { name: new RegExp("^" + command) }),
+        );
         const input = within(menu).queryByRole("textbox") ?? within(menu).getByRole("combobox");
         expectRinglessInput(input);
         await userEvent.click(within(menu).getByRole("button", { name: "Back from " + chip }));
@@ -504,7 +511,7 @@ export const RexSession: Story = {
         timeout: 15_000,
       },
     );
-    // Every Rex window has its own leaf; the active one shows its three panes.
+    // Only the selected Rex window contributes panes to this leaf.
     const visible = () =>
       canvas.getAllByTestId("mux-pane").filter((pane) => pane.getClientRects().length > 0);
     await waitFor(() => expect(visible()).toHaveLength(3), { timeout: 15_000 });
@@ -520,9 +527,9 @@ export const RexSession: Story = {
     // The leaf tab carries the session and window names (LPT-032).
     await waitFor(() =>
       expect(
-        within(canvas.getByRole("toolbar", { name: "Workspace tabs" })).getAllByText("Onboarding", {
-          exact: true,
-        }).length,
+        within(canvas.getByRole("toolbar", { name: "Workspace tabs" })).getAllByText(
+          /^Onboarding · /,
+        ).length,
       ).toBeGreaterThan(0),
     );
     // Rex windows open in the main area; the bottom panel stays closed.

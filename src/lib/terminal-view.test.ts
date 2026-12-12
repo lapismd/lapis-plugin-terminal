@@ -3,10 +3,6 @@ import { mount, unmount } from "svelte";
 import type { WorkspaceLeaf } from "@lapis-notes/api";
 import { TerminalView } from "./terminal-view";
 import type { TerminalPlugin } from "./terminal-plugin";
-import {
-  TERMINAL_SESSION_OWNER,
-  type TerminalSessionOwner,
-} from "./terminal-session-owner";
 
 vi.mock("@lapis-notes/api", () => ({
   View: class {
@@ -44,10 +40,7 @@ it("retires the view's PTY when layout replacement unloads it", async () => {
   const leaf = { app: {}, containerEl: {} } as WorkspaceLeaf;
   const view = new TerminalView(leaf, plugin);
   view.onload();
-  const options = vi.mocked(mount).mock.calls[0][1]!;
-  const owner = options.context!.get(
-    TERMINAL_SESSION_OWNER,
-  ) as TerminalSessionOwner;
+  const owner = view.tabs.active.owner;
   await owner.acquire({});
   await view.onunload();
   expect(unmount).toHaveBeenCalledOnce();
@@ -72,21 +65,13 @@ it("hands a pending PTY to a replacement view on the same leaf", async () => {
   const first = new TerminalView(leaf, plugin);
   leaf.view = first;
   first.onload();
-  const owner = vi
-    .mocked(mount)
-    .mock.calls[0][1]!.context!.get(
-      TERMINAL_SESSION_OWNER,
-    ) as TerminalSessionOwner;
+  const owner = first.tabs.active.owner;
   const pending = owner.acquire({});
   const retiring = first.onunload();
   const replacement = new TerminalView(leaf, plugin);
   leaf.view = replacement;
   replacement.onload();
-  const next = vi
-    .mocked(mount)
-    .mock.calls[1][1]!.context!.get(
-      TERMINAL_SESSION_OWNER,
-    ) as TerminalSessionOwner;
+  const next = replacement.tabs.active.owner;
   expect(next).toBe(owner);
   const attaching = next.acquire({});
   resolve({ sessionId: "retained" });
@@ -114,4 +99,41 @@ it("persists a bound session in layout snapshots", async () => {
   const view = new TerminalView({} as WorkspaceLeaf, plugin);
   await view.setState({ terminalNumber: 1, sessionId: "bound" });
   expect(view.getState()).toEqual({ terminalNumber: 1, sessionId: "bound" });
+});
+
+it("keeps inactive shells live and restores each tab and the selection", async () => {
+  let next = 1;
+  const stop = vi.fn(async () => {});
+  const plugin = {
+    sessions: { stop },
+    reserveTerminalNumber(stored?: number) {
+      const number = stored ?? next;
+      next = Math.max(number + 1, next);
+      return number;
+    },
+  } as unknown as TerminalPlugin;
+  const view = new TerminalView({} as WorkspaceLeaf, plugin);
+  await view.setState({ terminalNumber: 1, sessionId: "shell-one" });
+  view.addTab();
+  view.tabs.active.owner.restore("shell-two");
+  const saved = view.getState();
+  expect(saved).toEqual({
+    terminalNumber: 2,
+    sessionId: "shell-two",
+    terminalTabs: [
+      { terminalNumber: 1, sessionId: "shell-one" },
+      { terminalNumber: 2, sessionId: "shell-two" },
+    ],
+  });
+  const restored = new TerminalView({} as WorkspaceLeaf, plugin);
+  await restored.setState(saved);
+  expect(restored.getState()).toEqual(saved);
+  expect(restored.getDisplayText()).toBe("Terminal 2");
+  restored.selectTab(restored.tabs.items[0]!);
+  expect(restored.getDisplayText()).toBe("Terminal 1");
+  expect(stop).not.toHaveBeenCalled();
+  restored.closeTab(restored.tabs.active);
+  await Promise.resolve();
+  expect(stop).toHaveBeenCalledExactlyOnceWith("shell-one");
+  expect(restored.getState()).toEqual({ terminalNumber: 2, sessionId: "shell-two" });
 });

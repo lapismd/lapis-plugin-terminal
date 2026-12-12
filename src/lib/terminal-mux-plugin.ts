@@ -79,6 +79,7 @@ export class TerminalMuxPlugin extends Plugin implements TerminalMuxPluginHost {
     app: this.app,
     sessions: () => this.#sessions,
     settings: () => this.getSettings(),
+    workspaceTabs: () => Boolean(this.terminalUI.preferences.values.workspaceTabs),
     createRenderer: () => this.createRenderer(),
     openLeaf: (state, placement) => this.openMuxLeaf(state, placement),
   });

@@ -80,6 +80,12 @@ const groups = [
         placements.map(({ position }) => position),
       ),
       toggle(
+        "workspaceTabs",
+        "Open terminal tabs as Lapis tabs",
+        "Open new terminal tabs in separate Lapis workspace tabs. Turn off to keep tabs inside this view.",
+        false,
+      ),
+      toggle(
         "confirmClose",
         "Confirm before closing a pane",
         "Require a second click on the close button to close a pane.",

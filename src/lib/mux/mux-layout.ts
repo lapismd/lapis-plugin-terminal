@@ -270,11 +270,12 @@ export function moveBounds(bounds: MuxRect, dx: number, dy: number): MuxRect {
 export function muxWindowTitle(
   view: MuxSessionView | null | undefined,
   windowId: string,
+  separateWorkspaceTabs = false,
 ): string {
   if (!view) return "Terminal window";
   const window = findWindow(view, windowId);
   const session = view.label && view.label !== view.sessionId ? view.label : "";
   if (!window) return session || "Terminal window";
   if (!session) return window.label;
-  return session;
+  return !separateWorkspaceTabs && view.windows.length > 1 ? session + " · " + window.label : session;
 }

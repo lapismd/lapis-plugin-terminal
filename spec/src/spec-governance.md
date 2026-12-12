@@ -124,4 +124,4 @@ path. Its release commit consumes both minor changesets into CHANGELOG.md.
 
 The shared terminal workspace carries a minor changeset for both plugin entry
 points. Its consumer acceptance uses the packed plugin in Server’s hosted
-terminal catalog and Desktop’s shared-plugin integration catalog.
+terminal catalog and Desktop’s shared-plugin integration catalog. The changeset includes self-contained tabs by default and a declarative opt-in to separate Lapis tabs. Both modes are qualified before release.

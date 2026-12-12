@@ -1,7 +1,7 @@
 import type { TerminalRenderer } from "../renderers/terminal-renderer";
 import type { TerminalSessionClient } from "../terminal-session-fake";
 import type { TerminalMuxPlacement, TerminalPluginSettings } from "../terminal-settings";
-import { planLeafSync } from "./mux-layout";
+import { muxWindowTitle, planLeafSync } from "./mux-layout";
 import type { MuxConfirmRequest, MuxRenderContext } from "./mux-render-context";
 import { MuxSessionStore, type MuxSessionChange } from "./mux-session-store.svelte";
 import type { MuxSessionView, TerminalMuxClient } from "./mux-types";
@@ -12,6 +12,7 @@ export type MuxWindowLeaf = {
   readonly active?: boolean;
   readonly muxState: TerminalMuxViewState;
   /** Detach the owning leaf. MUST NOT send provider commands. */
+  select(state: TerminalMuxViewState): void;
   close(): void;
   reveal(): Promise<void>;
 };
@@ -24,6 +25,8 @@ export type MuxWorkspaceHost = {
    */
   remote?: { hostId: string; client(): TerminalMuxClient | null };
   settings(): TerminalPluginSettings;
+  workspaceTabs(): boolean;
+  activeView?(): MuxWindowLeaf | undefined;
   createRenderer(): Promise<TerminalRenderer>;
   /** Open a new leaf at `placement` with `terminal-mux` state. */
   openLeaf(state: TerminalMuxViewState, placement: TerminalMuxPlacement): Promise<void>;
@@ -36,8 +39,8 @@ export type MuxWorkspaceHost = {
 
 /**
  * Keeps `terminal-mux` leaves in step with provider windows (LPT-023,
- * LPT-026). One leaf per window, opened in provider order on attach, closed
- * when the provider closes the window. Closing the last leaf for a session
+ * LPT-026). Normally each leaf selects its own window. The workspace-tabs
+ * preference mirrors each provider window into an individual Lapis leaf. Closing the last leaf for a session
  * detaches and disowns it; it never destroys provider state.
  */
 export class MuxWorkspace {
@@ -87,7 +90,7 @@ export class MuxWorkspace {
     return this.#store;
   }
 
-  context(): MuxRenderContext | null {
+  context(origin?: MuxWindowLeaf): MuxRenderContext | null {
     const store = this.store();
     if (!store) return null;
     return {
@@ -97,17 +100,17 @@ export class MuxWorkspace {
       claimMode: () => this.host.settings().rexClaimMode,
       confirm: this.host.confirm ? (request) => this.host.confirm!(request) : undefined,
       attachSession: async (sessionId) => {
-        await this.attachSession(sessionId);
+        await this.attachSession(sessionId, origin);
       },
       createSession: async (label) => {
-        await this.createSession(label);
+        await this.createSession(label, origin);
       },
-      revealWindow: (sessionId, windowId) => this.revealWindow(sessionId, windowId),
+      revealWindow: (sessionId, windowId) => this.revealWindow(sessionId, windowId, origin),
     };
   }
 
   /** Create a session with the shell settings, named when `label` is set. */
-  async createSession(label?: string): Promise<MuxSessionView | null> {
+  async createSession(label?: string, origin?: MuxWindowLeaf): Promise<MuxSessionView | null> {
     const mux = this.mux;
     if (!mux) throw new Error("Terminal multiplexer is unavailable");
     const settings = this.host.settings();
@@ -118,11 +121,31 @@ export class MuxWorkspace {
       ...(settings.shell ? { shell: settings.shell } : {}),
       ...(settings.cwd && !this.hostId ? { cwd: settings.cwd } : {}),
     });
-    return this.attachSession(created.sessionId);
+    return this.attachSession(created.sessionId, origin);
   }
 
   /** Reveal the leaf showing `windowId`, opening one when none does. */
-  async revealWindow(sessionId: string, windowId: string): Promise<void> {
+  async revealWindow(sessionId: string, windowId: string, origin?: MuxWindowLeaf): Promise<void> {
+    if (!this.host.workspaceTabs()) {
+      const store = this.store();
+      if (!store) return;
+      await store.ensureAttached(sessionId);
+      if (!store.view(sessionId)?.windows.some((tab) => tab.windowId === windowId)) {
+        const updated = await store.resync(sessionId);
+        if (!updated?.windows.some((tab) => tab.windowId === windowId)) return;
+      }
+      let target = origin ?? this.host.activeView?.() ?? this.leavesOf(sessionId)[0];
+      if (!target) {
+        await this.#openWindow(store.provider, sessionId, windowId);
+        target = this.leavesOf(sessionId)[0];
+      }
+      if (target) {
+        target.select(this.#state(store.provider, sessionId, windowId));
+        if (!target.active) await target.reveal();
+        this.host.commitLayout("select-terminal-mux-tab");
+      }
+      return;
+    }
     const existing = this.leavesOf(sessionId).find(
       (leaf) => leaf.muxState.windowId === windowId,
     );
@@ -141,7 +164,7 @@ export class MuxWorkspace {
   }
 
   #openWindow(provider: string, sessionId: string, windowId: string): Promise<void> {
-    const key = JSON.stringify([provider, sessionId, windowId]);
+    const key = JSON.stringify([provider, sessionId, this.host.workspaceTabs() ? windowId : null]);
     const pending = this.#opening.get(key);
     if (pending) return pending;
     const opening = this.host.openLeaf(this.#state(provider, sessionId, windowId), this.host.settings().rexPlacement)
@@ -155,9 +178,16 @@ export class MuxWorkspace {
   }
 
   /** Attach a session and open one leaf per window in provider order. */
-  async attachSession(sessionId: string): Promise<MuxSessionView | null> {
+  async attachSession(sessionId: string, origin?: MuxWindowLeaf): Promise<MuxSessionView | null> {
     const store = this.store();
     if (!store) throw new Error(this.mux?.reason ?? "Terminal multiplexer is unavailable");
+    if (!this.host.workspaceTabs()) {
+      await store.ensureAttached(sessionId);
+      const view = store.view(sessionId);
+      const id = view?.activeWindowId ?? view?.windows[0]?.windowId;
+      if (id) await this.revealWindow(sessionId, id, origin);
+      return view;
+    }
     if (store.isAttached(sessionId)) {
       const current = store.view(sessionId);
       if (current) await this.#sync(current, null);
@@ -240,6 +270,22 @@ export class MuxWorkspace {
 
   async #sync(view: MuxSessionView, previous: MuxSessionView | null): Promise<void> {
     const leaves = this.leavesOf(view.sessionId);
+    if (!this.host.workspaceTabs()) {
+      const nextId = view.activeWindowId ?? view.windows[0]?.windowId;
+      const follow = this.host.settings().rexFollowActiveWindow && previous &&
+        view.activeWindowId !== previous.activeWindowId;
+      let changed = false;
+      for (const leaf of leaves) {
+        const id = leaf.muxState.windowId;
+        const oldTitle = muxWindowTitle(previous, id);
+        if (!nextId) leaf.close();
+        else if (follow || !view.windows.some((tab) => tab.windowId === leaf.muxState.windowId))
+          leaf.select(this.#state(view.provider, view.sessionId, nextId));
+        changed ||= !nextId || id !== leaf.muxState.windowId || oldTitle !== muxWindowTitle(view, leaf.muxState.windowId);
+      }
+      if (changed) this.host.commitLayout("sync-terminal-mux-tabs");
+      return;
+    }
     const plan = planLeafSync(
       view.windows.map((window) => window.windowId),
       leaves.map((leaf) => leaf.muxState.windowId),

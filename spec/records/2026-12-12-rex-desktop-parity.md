@@ -37,3 +37,7 @@ Checked the running macOS Rex app’s tab context menu, File and Window menus, a
 | Go to Directory…, Change Toolbar Behavior, Refresh Sessions, Collapse Other Sessions | The desktop palette also surfaces these commands. | Define provider directory navigation and toolbar behaviors, and wire session refresh and sidebar expansion before exposing actions. |
 
 The desktop Activity icon opens a menu with All Hosts, Online Hosts, individual hosts, Show Idle Processes, Group by Session and Group by Priority. The adjacent search input accepts text independently. The shared plugin labels local and remote entries with their actual host names. The filter menu uses a 270 px minimum width where space permits.
+
+## Workspace tabs
+
+Normal Terminal now retains a session owner and renderer for each inner tab within the originating Lapis view. Its outer title follows the selected terminal number. Rex keeps the selected host, session and window in one leaf. A named multi-window session displays the session and selected window in the outer title. The declarative Interface switch “Open terminal tabs as Lapis tabs” defaults off for each plugin and opts into separate workspace tabs. Existing saved leaves can still be restored individually.

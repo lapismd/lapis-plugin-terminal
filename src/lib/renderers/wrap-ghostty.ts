@@ -75,8 +75,11 @@ export function wrapGhosttyRenderer(
       if (disposed) throw new Error("ghostty renderer is disposed");
       applyHostTheme(element, terminal, false);
       terminal.loadAddon(fit as never);
-      const keepFocus = options?.focus === false;
-      const previousFocus = keepFocus ? activeElementOf(element) : null;
+      const previousFocus = activeElementOf(element);
+      const keepFocus = options?.focus === false || Boolean(
+        previousFocus && previousFocus !== element.ownerDocument?.body &&
+        !element.contains(previousFocus) && !previousFocus.contains(element)
+      );
       terminal.open(element);
       opened = true;
       subscriptions.push(
