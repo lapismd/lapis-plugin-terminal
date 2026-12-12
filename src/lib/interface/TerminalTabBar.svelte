@@ -12,14 +12,14 @@
     label: string;
     fill?: boolean;
     editing?: boolean;
-    leading: Snippet;
+    leading?: Snippet;
     tabs: Snippet;
     trailing: Snippet;
   } = $props();
 </script>
 
 <header class="mux-window-header" data-testid="mux-window-header">
-  {@render leading()}
+  {@render leading?.()}
   <div class="mux-window-tabs" class:fill role={editing ? "group" : "tablist"} aria-label={label}>
     {@render tabs()}
   </div>

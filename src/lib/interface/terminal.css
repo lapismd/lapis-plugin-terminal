@@ -33,7 +33,6 @@
     cursor: pointer;
   }
   :scope button:focus-visible,
-  :scope input:focus-visible,
   :scope select:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: -2px;
@@ -166,6 +165,7 @@
   }
   .plain-shell {
     container: terminal-pane / size;
+    background: var(--ui-workspace-view-background, var(--background));
     position: relative;
     flex-direction: column;
     overflow: hidden;
@@ -292,6 +292,9 @@
     padding: 0.5rem;
     min-height: 0;
     flex: 1;
+  }
+  :scope .terminal-shell-main {
+    background: transparent;
   }
   .shell-panes {
     min-width: 0;
@@ -492,11 +495,27 @@
   .activity-filter {
     display: flex;
     align-items: center;
-    gap: 6px;
+    width: 100%;
+    gap: 2px;
     margin-top: 5px;
-    padding-inline: 8px;
+    padding-inline: 2px 8px;
     border-radius: 99px;
     background: var(--wash);
+  }
+  :scope .activity-filter-trigger {
+    width: 28px;
+    height: 26px;
+    flex: none;
+    border-radius: 99px;
+  }
+  :scope .activity-filter-trigger[data-state="open"] {
+    background: var(--line);
+  }
+  :scope :is(.command-dialog, .activity-filter, .mux-window-header) input:focus,
+  :scope .rex-command [data-ui-part="input-group"]:focus-within {
+    outline: none;
+    box-shadow: none;
+    border-color: transparent;
   }
   .activity-filter input {
     min-width: 0;

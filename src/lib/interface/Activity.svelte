@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { Input } from "@lapismd/design-core/shadcn/input";
-  import { WorkspaceIcon } from "@lapismd/design-core/workspace/icon";
   import { onMount, tick } from "svelte";
   import { windowPaneIds } from "../mux/mux-layout";
   import { resolveMuxApp } from "../mux/app-registry";
@@ -15,10 +13,12 @@
     offline,
     choose,
     sidebar = false,
-    filter = $bindable(""),
+    filter = "",
+    includesHost,
   }: {
     sidebar?: boolean;
     filter?: string;
+    includesHost: (id: string | null) => boolean;
     targets: MuxTarget[];
     prefs: TerminalPreferences;
     plain: boolean;
@@ -104,6 +104,7 @@
     rows
       .filter(
         (row) =>
+          includesHost(row.target?.hostId ?? null) &&
           (plain || row.activity.state !== "unknown") &&
           (prefs.values.idle || row.activity.state !== "idle") &&
           [row.host, row.tab, row.name, row.sessionLabel].some((name) =>
@@ -154,9 +155,3 @@
     </button>
   {:else}<p class="nothing">No activity for this host</p>{/each}
 </div>
-{#if !sidebar}
-  <label class="activity-filter">
-    <WorkspaceIcon name="list-filter" />
-    <Input type="search" aria-label="Filter hosts" placeholder="Filter" bind:value={filter} />
-  </label>
-{/if}

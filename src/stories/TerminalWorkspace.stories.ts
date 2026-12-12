@@ -20,6 +20,25 @@ const meta = {
 } satisfies Meta<typeof TerminalWorkspaceDemo>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+function expectRinglessInput(input: HTMLElement) {
+  expect(input).toHaveFocus();
+  expect(getComputedStyle(input).outlineStyle).toBe("none");
+  expect(getComputedStyle(input).boxShadow).toBe("none");
+}
+
+function expectMatchingCloseIcon(header: Element) {
+  const close = header.querySelector('[data-icon="x"] svg')!;
+  const neighbor =
+    header.querySelector('.mux-pane-action:not([data-icon="x"]) svg') ??
+    header.querySelector("svg")!;
+  const actual = getComputedStyle(close);
+  const expected = getComputedStyle(neighbor);
+  expect(actual.width).toBe(expected.width);
+  expect(actual.height).toBe(expected.height);
+  expect(actual.strokeWidth).toBe(expected.strokeWidth);
+  expect(actual.color).toBe(expected.color);
+}
+
 export const Rex: Story = {
   play: async ({ canvasElement }) => {
     const ui = within(canvasElement);
@@ -42,10 +61,15 @@ export const NormalTerminal: Story = {
     const ui = within(canvasElement);
     const strip = await ui.findByRole("tablist", { name: "Terminal windows" }, { timeout: 15000 });
     const pill = within(strip).getByRole("tab", { name: "Terminal 1" });
+    expect(ui.queryByRole("button", { name: /Switch to Rex/ })).toBeNull();
     const pane = ui.getByRole("group", { name: "Terminal 1" });
+    expectMatchingCloseIcon(pane.querySelector(".mux-pane-header")!);
     expect(pill).toHaveAttribute("aria-selected", "true");
     expect(getComputedStyle(strip).borderRadius).toBe("999px");
     expect(getComputedStyle(pane).borderRadius).toBe("12px");
+    const main = pane.closest('[data-ui-component="app-shell"][data-ui-part="main"]')!;
+    expect(getComputedStyle(main).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(getComputedStyle(pane).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
     expect(pane.getBoundingClientRect().top - strip.getBoundingClientRect().bottom).toBeCloseTo(
       4,
       0,
@@ -177,6 +201,23 @@ export const NavigateActivity: Story = {
   play: async ({ canvasElement }) => {
     const ui = within(canvasElement);
     const filter = await ui.findByRole("searchbox", { name: "Filter hosts" }, { timeout: 15000 });
+    const options = ui.getByRole("button", { name: "Filter Hosts", exact: true });
+    await userEvent.click(options);
+    const menu = await within(canvasElement.ownerDocument.body).findByRole("menu", {
+      name: "Activity filter options",
+    });
+    for (const row of menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')) {
+      expect(getComputedStyle(row).whiteSpace).toBe("nowrap");
+      expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
+    }
+    expect(within(menu).getByRole("menuitemradio", { name: "Group by Priority" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await userEvent.click(within(menu).getByRole("menuitemradio", { name: "Group by Session" }));
+    await waitFor(() => expect(ui.getByRole("heading", { name: "Studio" })).toBeVisible());
+    await userEvent.click(filter);
+    expectRinglessInput(filter);
     const tabs = within(ui.getByRole("toolbar", { name: "Workspace tabs" }));
     expect(tabs.getByText("Studio", { exact: true })).toBeVisible();
     await userEvent.type(filter, "missing");
@@ -225,6 +266,7 @@ export const Toolbar: Story = {
         ? canvas.getAllByTestId("mux-pane")
         : [canvas.getByRole("group", { name: "Terminal 1" })];
     const paneCards = cards();
+    expectMatchingCloseIcon(paneCards[0]!.querySelector(".mux-pane-header")!);
     expect(paneCards).toHaveLength(mode === "rex" ? 2 : 1);
     for (const card of paneCards) {
       const rect = card.getBoundingClientRect();
@@ -274,6 +316,10 @@ export const Toolbar: Story = {
     const menu = await canvas.findByRole("dialog", { name: "Terminal command palette" });
     const field = menu.querySelector('[data-ui-part="input-wrapper"]')!;
     await waitFor(() => expect(field.getBoundingClientRect().height).toBeCloseTo(30, 1));
+    expectRinglessInput(within(menu).getByRole("combobox"));
+    expect(getComputedStyle(field.querySelector('[data-ui-part="input-group"]')!).boxShadow).toBe(
+      "none",
+    );
     expect(getComputedStyle(field).borderRadius).toBe("12px");
     const scrim = getComputedStyle(canvasElement.querySelector('[data-ui-part="dialog-overlay"]')!);
     expect(scrim.backgroundColor).toBe("rgba(0, 0, 0, 0)");
@@ -296,10 +342,22 @@ export const Toolbar: Story = {
       const rename = await canvas.findByRole("textbox", { name: "Rename Session" });
       expect(rename).toHaveAttribute("placeholder", "Studio");
       expect(rename).toHaveValue("");
+      expectRinglessInput(rename);
       expect(within(menu).getByText("Type a new session name")).toBeVisible();
       expect(menu.getBoundingClientRect().top).toBeCloseTo(origin.top, 0);
       expect(menu.getBoundingClientRect().left).toBe(origin.left);
-      await userEvent.keyboard("{Escape}");
+      await userEvent.click(within(menu).getByRole("button", { name: "Back from Rename Session" }));
+      for (const [command, chip] of [
+        ["Rename Tab", "Rename Tab"],
+        ["Change Cursor Style", "Cursor Style"],
+        ["Change Terminal Font", "Terminal Font"],
+        ["Change Session…", "Session"],
+      ]) {
+        await userEvent.click(await within(menu).findByRole("option", { name: new RegExp("^" + command) }));
+        const input = within(menu).queryByRole("textbox") ?? within(menu).getByRole("combobox");
+        expectRinglessInput(input);
+        await userEvent.click(within(menu).getByRole("button", { name: "Back from " + chip }));
+      }
     }
     await userEvent.keyboard("{Escape}");
     await userEvent.click(canvas.getByRole("button", { name: "Show Activity" }));

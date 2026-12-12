@@ -377,6 +377,8 @@ export const WindowHeader: Story = {
     await userEvent.click(await body.findByTestId("mux-session-rename"));
     const sessionName = await within(activeSurface(canvasElement)).findByRole("textbox", { name: "Session name" });
     await waitFor(() => expect(sessionName).toHaveFocus());
+    expect(getComputedStyle(sessionName).outlineStyle).toBe("none");
+    expect(getComputedStyle(sessionName).boxShadow).toBe("none");
     await userEvent.clear(sessionName);
     await userEvent.type(sessionName, "  Ops  {Enter}");
     await waitFor(() => expect(within(activeSurface(canvasElement)).getByTestId("mux-session-label")).toHaveTextContent("Ops"));
@@ -387,6 +389,8 @@ export const WindowHeader: Story = {
     await userEvent.dblClick(within(activeSurface(canvasElement)).getAllByRole("tab")[0]!);
     const windowName = await within(activeSurface(canvasElement)).findByRole("textbox", { name: "Window name" });
     await waitFor(() => expect(windowName).toHaveFocus());
+    expect(getComputedStyle(windowName).outlineStyle).toBe("none");
+    expect(getComputedStyle(windowName).boxShadow).toBe("none");
     await userEvent.clear(windowName);
     await userEvent.type(windowName, "build{Enter}");
     await waitFor(() => expect(within(activeSurface(canvasElement)).getAllByRole("tab")[0]).toHaveTextContent("build"));
@@ -406,6 +410,8 @@ export const WindowHeader: Story = {
     await userEvent.click(body.getByTestId("mux-session-new"));
     const name = await within(activeSurface(canvasElement)).findByRole("textbox", { name: "New session name" });
     await waitFor(() => expect(name).toHaveFocus());
+    expect(getComputedStyle(name).outlineStyle).toBe("none");
+    expect(getComputedStyle(name).boxShadow).toBe("none");
     await userEvent.type(name, "Onboarding{Enter}");
     await waitFor(() =>
       expect(

@@ -21,3 +21,19 @@ Ghostty Web exposes live family, size, block/bar/underline cursor shape and blin
 Rex Desktop’s Terminal settings showed Block as the selected cursor style, Normal blink speed, a blink interval, Force style, and a shader selector. The plugin’s Cursor group exposes the shapes and blink switch supported by its renderer.
 
 The packed plugin passed 12 Desktop terminal catalog tests on the shared-plugin branch and 16 Server terminal tests across desktop and narrow layouts. The Server tests cover retained sessions, live Ghostty output and ANSI colors in the 200 px bottom dock. Short docks float the plain pane’s close action so the extra title row does not displace terminal output. These checks use the hosts’ fixture transports.
+
+## Tab command audit
+
+Checked the running macOS Rex app’s tab context menu, File and Window menus, and the command palette with a `tab` search. The context menu offers named destination sessions. Move Tab Left and Move Tab Right were disabled on the single-tab reference session. No live tabs were moved or closed.
+
+| Desktop commands | Current Rex plugin coverage | Porting work |
+| --- | --- | --- |
+| New Tab, Rename Tab, Close Tab | New and Rename appear in the inline palette. Close is available on the tab and through the registered Rex close-window command. | Add Close to the inline palette and expose Rename and Close on a tab context menu. Honor the configured close confirmation. |
+| Show Previous Tab, Show Next Tab, Previous Session, Next Session | Tabs and sessions are directly selectable. | Add relative navigation through the existing reveal and attach operations. |
+| Move Tab Left / Right, Move Tab Backward / Forward, Move Tab to Session…, Move Tab to Previous / Next Session | The desktop context menu and palette cover reordering and transfers. The mux client exposes create, rename and close but has no window move operation. | Add a provider-owned move operation through rex-client, terminal-host and the host adapters. The native CLI supports an index or before/after anchor and a destination session. Preserve pane identity and reconcile both session views before revealing the moved tab. |
+| Move Tab to New Window | Desktop opens an application window. | Requires a window destination supplied by the Lapis host and a policy for the web host. |
+| Mute Tab, Mark as Unread, Undo Close | The plugin has program status indicators. It has no tab notification mute/read state or close history. | Define how mute/read follows a provider tab and where closed tabs can be recovered with their terminal state. |
+| Change Tab Icon Color / Count, Hide Activity in Tabs, Enable Tabs Fill Available Space | Available in declarative settings. The four placement commands are in the palette. | Add the missing palette entries, Switch to Vertical Tabs and Focus Tab Filter. Stop Animating Blocked Tabs needs a motion preference. |
+| Go to Directory…, Change Toolbar Behavior, Refresh Sessions, Collapse Other Sessions | The desktop palette also surfaces these commands. | Define provider directory navigation and toolbar behaviors, and wire session refresh and sidebar expansion before exposing actions. |
+
+The desktop Activity icon opens a menu with All Hosts, Online Hosts, individual hosts, Show Idle Processes, Group by Session and Group by Priority. The adjacent search input accepts text independently. The shared plugin labels local and remote entries with their actual host names. The filter menu uses a 270 px minimum width where space permits.

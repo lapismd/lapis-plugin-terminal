@@ -47,6 +47,7 @@
 
   import Picker, { type Choice } from "./Picker.svelte";
   import TabIcons from "./TabIcons.svelte";
+  import ActivityFilter from "./ActivityFilter.svelte";
   import Activity from "./Activity.svelte";
   import { cursorStyles, fonts, placements } from "./terminal-preferences.svelte";
   import "./terminal.css";
@@ -88,16 +89,18 @@
   let targets = $state.raw<MuxTarget[]>([]);
   let hostLabel = $derived(targets.find((target) => target.hostId === hostId)?.label ?? hostId);
   let activityTargets = $derived(
-    targets.some((target) => target.workspace === plugin.muxFor(hostId))
-      ? targets
-      : [
-          {
-            workspace: plugin.muxFor(hostId),
-            hostId: hostId ?? null,
-            label: hostId || "Server Rex",
-          },
-          ...targets,
-        ],
+    plain
+      ? []
+      : targets.some((target) => target.workspace === plugin.muxFor(hostId))
+        ? targets
+        : [
+            {
+              workspace: plugin.muxFor(hostId),
+              hostId: hostId ?? null,
+              label: hostId || "Server Rex",
+            },
+            ...targets,
+          ],
   );
   $effect(() => {
     if (plain || !(panel === "activity" || panel === "palette" || panel === "sessions" || vertical))
@@ -122,6 +125,23 @@
   let hostFilter = $state("");
 
   let vertical = $derived(placement === "Left" || placement === "Right");
+  let activityQuery = $state("");
+  let hostMode = $state("all");
+  let excludedHosts = $state<(string | null)[]>([]);
+  let activityHosts = $derived(
+    plain
+      ? [{ id: null, label: "Terminal", online: !offline }]
+      : activityTargets.map((t) => ({
+          id: t.hostId,
+          label: t.label,
+          online: t.workspace.available,
+        })),
+  );
+  function includesHost(id: string | null) {
+    return hostMode === "online"
+      ? activityHosts.some((host) => host.id === id && host.online)
+      : !excludedHosts.includes(id);
+  }
   let filterOpen = $state(false);
   let sidebarActivity = $derived(vertical && panel === "activity");
   let modal = $derived(!!panel && !sidebarActivity);
@@ -245,10 +265,6 @@
       sectionId: REX_HOSTS_SECTION_ID,
     });
   }
-  async function sessionsMenu() {
-    open("sessions");
-    if (plain) listedSessions = await muxSessionChoices(await muxTargets(plugin));
-  }
   function enabled(id: string) {
     const cmd = interfaceCommands.find((item) => item.id === id);
     if (!cmd || (cmd.rex && (plain || offline || !view))) return false;
@@ -259,9 +275,8 @@
       return (
         "openTerminal" in plugin &&
         Boolean(plugin.app.commands.getCommand(plugin.id + ":switch-terminal")) &&
-        (!plain || plugin.mux.available || !!plugin.mux.mux?.hosts)
+        !plain
       );
-    if (id.startsWith("group-activity-") && plain) return false;
     if (id === "remote-host") return !!plugin.sessions.mux?.hosts;
     return true;
   }
@@ -271,7 +286,7 @@
         open("palette");
         break;
       case "change-session":
-        await sessionsMenu();
+        open("sessions");
         break;
       case "rename-session":
       case "rename-tab":
@@ -317,8 +332,7 @@
         open("page");
         break;
       case "switch-terminal":
-        if (plain) await sessionsMenu();
-        else if ("openTerminal" in plugin) {
+        if ("openTerminal" in plugin) {
           await close();
           await plugin.openTerminal();
         }
@@ -379,8 +393,7 @@
       .filter((a) => a.id !== "command-palette" && enabled(a.id))
       .map((a) => ({
         id: a.id,
-        label:
-          a.id === "switch-terminal" ? (plain ? "Switch to Rex" : "Switch to Terminal") : a.label,
+        label: a.id === "switch-terminal" ? "Switch to Terminal" : a.label,
         hint: hint(a.id),
         next: a.next,
         action: () => execute(a.id),
@@ -492,20 +505,20 @@
         >
       </div>
     {/snippet}
+    {#snippet activityFilter()}
+      <ActivityFilter
+        {prefs}
+        hosts={activityHosts}
+        bind:filter={activityQuery}
+        bind:mode={hostMode}
+        bind:excluded={excludedHosts}
+        {report}
+      />
+    {/snippet}
     {#snippet horizontalStrip()}
       {#if plainPanel}
         <div class="rex-window-strip" inert={modal}>
           <TerminalTabBar label="Terminal windows" fill={!!prefs.values.fill} trailing={actionsBar}>
-            {#snippet leading()}
-              <button
-                class="mux-window-session"
-                disabled={!enabled("switch-terminal")}
-                aria-label="Terminal · Switch to Rex"
-                onclick={() => execute("switch-terminal")}
-              >
-                <WorkspaceIcon name="square-terminal" />Terminal
-              </button>
-            {/snippet}
             {#snippet tabs()}
               {#each shells as item (item.id)}
                 <TerminalTab
@@ -561,7 +574,8 @@
             {offline}
             choose={(...args) => void selectTab(...args).catch(report)}
             sidebar
-            bind:filter={hostFilter}
+            filter={activityQuery}
+            {includesHost}
           />{:else}
           <div class="terminal-tabs" class:fill={!!prefs.values.fill} aria-label="Terminal tabs">
             {#if plain}
@@ -619,7 +633,7 @@
       {/snippet}
       {#snippet footer()}
         {#if !plain || sidebarActivity}
-          {#if filterOpen}<Input
+          {#if sidebarActivity}{@render activityFilter()}{:else if filterOpen}<Input
               type="search"
               aria-label="Filter hosts"
               placeholder="Filter hosts"
@@ -627,16 +641,16 @@
             />
           {/if}
           <div class="host-actions">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Filter hosts"
-              aria-pressed={filterOpen}
-              onclick={() => {
-                filterOpen = !filterOpen;
-                if (!filterOpen) hostFilter = "";
-              }}><WorkspaceIcon name="list-filter" /></Button
-            >
+            {#if !sidebarActivity}<Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Filter hosts"
+                aria-pressed={filterOpen}
+                onclick={() => {
+                  filterOpen = !filterOpen;
+                  if (!filterOpen) hostFilter = "";
+                }}><WorkspaceIcon name="list-filter" /></Button
+              >{/if}
             {#if !plain}
               <Button
                 variant="ghost"
@@ -707,7 +721,10 @@
             {plain}
             {offline}
             choose={(...args) => void selectTab(...args).catch(report)}
+            filter={activityQuery}
+            {includesHost}
           />
+          {@render activityFilter()}
         </Popover.Content>
       </Popover.Root>
     {:else if modal}
@@ -735,15 +752,22 @@
                 void rename().catch(report);
               }}
             >
-              <label class="rename-field">
-                <span class="context-chip">{renameLabel}</span>
+              <div class="rename-field">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  class="context-chip"
+                  aria-label={"Back from " + renameLabel}
+                  onclick={() => open("palette")}>{renameLabel}</Button
+                >
                 <Input
                   aria-label={renameLabel}
                   placeholder={renamePlaceholder}
                   bind:value={renameValue}
                   {@attach autofocus}
                 />
-              </label>
+              </div>
               <p>Type a new {panel === "rename-tab" ? "tab" : "session"} name</p>
             </form>
           {:else if panel === "binding"}

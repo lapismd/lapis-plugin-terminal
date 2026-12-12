@@ -69,7 +69,7 @@
 {/if}
 <AppShell.Root {controller} displayMode="desktop" desktopMinMainWidth={100} class="terminal-shell">
   {#if position === "Left"}{@render sidebar()}{/if}
-  <AppShell.Main>
+  <AppShell.Main class="terminal-shell-main">
     <AppShell.Body element="div" layout="regions" class="shell-panes"
       >{@render children()}</AppShell.Body
     >
