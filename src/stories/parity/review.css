@@ -284,6 +284,10 @@
   width: 100%;
 }
 
+.vertical .bar-actions .icon[aria-pressed="true"] {
+  background: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
+}
 .vertical .bar-actions {
   justify-content: flex-start;
 }
@@ -300,6 +304,9 @@
   flex: 0 0 auto;
   border-radius: 7px;
   text-align: left;
+}
+.vertical[data-side="left"] .review-tab > .mux-activity {
+  margin-inline-start: auto;
 }
 .vertical .tab-label small {
   display: block;

@@ -521,7 +521,7 @@
     opacity: 1;
   }
 
-  .mux-pane-action {
+  :where(.mux-pane-header) :global(.mux-pane-action) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -538,14 +538,16 @@
   /* Lucide's x covers only the middle half of its grid, while the other
      header glyphs span three quarters; enlarge it to the same optical size
      and keep the stroke at the shared weight. */
-  .mux-pane-action[data-icon="x"] :global(svg) {
-    width: 1.375rem;
-    height: 1.375rem;
+  :where(.mux-pane-header) :global(.mux-pane-action[data-icon="x"]) {
+    --ui-workspace-icon-size: 1.375rem;
+  }
+
+  :where(.mux-pane-header) :global(.mux-pane-action[data-icon="x"] svg) {
     /* Stroke is in viewBox units: 2 × 16/22 keeps the 16px icons' weight. */
     stroke-width: 1.4545;
   }
 
-  .mux-pane-action:hover {
+  :where(.mux-pane-header) :global(.mux-pane-action:hover) {
     background: var(--ui-workspace-panel-action-hover-background, var(--ui-workspace-muted, transparent));
     color: var(--ui-workspace-panel-action-hover-foreground, inherit);
   }
@@ -566,7 +568,7 @@
     cursor: not-allowed;
   }
 
-  .mux-pane-action:focus-visible {
+  :where(.mux-pane-header) :global(.mux-pane-action:focus-visible) {
     outline: 2px solid var(--ui-workspace-focus-ring, var(--ring, currentColor));
     outline-offset: -2px;
   }

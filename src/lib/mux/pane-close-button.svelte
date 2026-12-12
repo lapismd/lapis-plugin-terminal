@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Button } from "@lapismd/design-core/shadcn/button";
   import * as Tooltip from "@lapismd/design-core/shadcn/tooltip";
   import { WorkspaceIcon } from "@lapismd/design-core/workspace/icon";
   import { onDestroy } from "svelte";
@@ -50,12 +49,12 @@
   <Tooltip.Root open={armed}>
     <Tooltip.Trigger>
       {#snippet child({ props })}
-        <Button
+        <button
           {...props}
-          bind:ref={button}
-          class="pane-close"
-          variant={armed ? "destructive" : "ghost"}
-          size="icon-sm"
+          bind:this={button}
+          type="button"
+          class="mux-pane-action"
+          data-icon="x"
           aria-label={armed ? instruction : label}
           data-armed={armed}
           onclick={activate}
@@ -65,7 +64,7 @@
           }}
         >
           <WorkspaceIcon name="x" />
-        </Button>
+        </button>
       {/snippet}
     </Tooltip.Trigger>
     {#if armed}<Tooltip.Content side="top" sideOffset={4}>{instruction}</Tooltip.Content>{/if}
@@ -73,13 +72,8 @@
 </Tooltip.Provider>
 
 <style>
-  :global(.pane-close) {
-    width: 24px;
-    height: 24px;
-    --ui-workspace-icon-size: 15px;
-  }
-  :global(.pane-close[data-armed="true"]) {
-    background: #ad2323;
-    color: white;
+  button[data-armed="true"] {
+    background: var(--destructive, #ad2323);
+    color: var(--destructive-foreground, white);
   }
 </style>

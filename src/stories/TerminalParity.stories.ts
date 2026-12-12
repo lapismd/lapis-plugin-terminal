@@ -275,6 +275,14 @@ export const Toolbar: Story = {
       if (target.position === "Left" || target.position === "Right") {
         expect(sidebar).toHaveAttribute("data-variant", "rail");
         expect(getComputedStyle(sidebar!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+        if (target.position === "Left" && mode === "rex") {
+          const chips = within(sidebar as HTMLElement).getAllByTestId("mux-activity");
+          for (const chip of chips) {
+            const card = chip.closest("button")!;
+            const inset = card.getBoundingClientRect().right - chip.getBoundingClientRect().right;
+            expect(inset).toBeCloseTo(parseFloat(getComputedStyle(card).paddingRight), 1);
+          }
+        }
         const railBox = sidebar!.getBoundingClientRect();
         const panes = review.querySelector(".shell-panes")!;
         const panesBox = panes.getBoundingClientRect();
@@ -301,11 +309,19 @@ export const Toolbar: Story = {
         await waitFor(() => expect(sidebar!.getBoundingClientRect().width).toBe(0));
         expect(panes.getBoundingClientRect().width).toBe(panesBox.width + railBox.width + railGap);
         await userEvent.click(reopen);
-        await userEvent.click(canvas.getByRole("button", { name: "Show Activity" }));
+        const activityToggle = canvas.getByRole("button", { name: "Show Activity" });
+        const restingColor = getComputedStyle(activityToggle).backgroundColor;
+        await userEvent.click(activityToggle);
+        await userEvent.unhover(activityToggle);
         expect(sidebar).toContainElement(
           await canvas.findByRole("region", { name: "Program activity" }),
         );
-        await userEvent.click(canvas.getByRole("button", { name: "Show Activity" }));
+        expect(activityToggle).toHaveAttribute("aria-pressed", "true");
+        expect(getComputedStyle(activityToggle).backgroundColor).not.toBe(restingColor);
+        await userEvent.click(activityToggle);
+        await userEvent.unhover(activityToggle);
+        expect(activityToggle).toHaveAttribute("aria-pressed", "false");
+        expect(getComputedStyle(activityToggle).backgroundColor).toBe(restingColor);
       }
       expect(canvas.getAllByTestId("mux-pane")[0]).toBe(paneCards[0]);
       for (const card of paneCards) {
@@ -327,6 +343,13 @@ export const CloseConfirmation: Story = {
       { timeout: 15000 },
     );
     const first = ui.getAllByRole("button", { name: "Close pane" })[0]!;
+    const actions = within(first.closest<HTMLElement>('[role="toolbar"]')!);
+    const zoom = actions.getByRole("button", { name: "Zoom pane" });
+    const closeStyle = getComputedStyle(first);
+    const zoomStyle = getComputedStyle(zoom);
+    for (const property of ["width", "height", "padding", "border-radius"]) {
+      expect(closeStyle.getPropertyValue(property)).toBe(zoomStyle.getPropertyValue(property));
+    }
     await userEvent.click(first);
     expect(first).toHaveAttribute("data-armed", "true");
     expect(ui.getAllByTestId("mux-pane")).toHaveLength(2);
