@@ -33,6 +33,7 @@
   } from "../mux/mux-hosts";
   import { interfaceCommands } from "./terminal-interface";
   import { Input } from "@lapismd/design-core/shadcn/input";
+  import * as InputGroup from "@lapismd/design-core/shadcn/input-group";
   import * as Dialog from "@lapismd/design-core/shadcn/dialog";
   import * as Popover from "@lapismd/design-core/shadcn/popover";
   import { REX_HOSTS_SECTION_ID } from "../register-rex-hosts-settings";
@@ -959,13 +960,20 @@
             {@const current = hint(bindingId)}
             <div class="panel-heading"><h2>Change keybinding</h2></div>
             <div class="binding-editor">
-              <strong>{label}</strong>
+              <InputGroup.Root class="binding-field" aria-label={label}>
+                <WorkspaceIcon name="keyboard" />
+                <span>{label}</span>
+                <Button
+                  size="sm"
+                  bind:ref={recorder}
+                  {@attach autofocus}
+                  aria-label={draftBinding ? "Shortcut: " + formatBinding(draftBinding) : "Press hotkey for " + label}
+                >{draftBinding ? formatBinding(draftBinding) : "Press hotkey"}</Button>
+              </InputGroup.Root>
               <div>Current bindings <span>{current || "None"}</span></div>
-              <Button variant="outline" bind:ref={recorder} {@attach autofocus}
-                aria-label={draftBinding ? "Shortcut: " + formatBinding(draftBinding) : "Press a shortcut for " + label}
-              >{draftBinding ? formatBinding(draftBinding) : "Press a shortcut"}</Button>
               <div class="binding-actions">
-                <Button size="sm" disabled={!draftBinding || savingBinding}
+                <Button size="sm" variant="secondary"
+                  disabled={!draftBinding || savingBinding}
                   onclick={() => draftBinding && saveBinding([draftBinding])}>Save binding</Button>
                 <Button variant="ghost" size="sm" disabled={savingBinding}
                   onclick={() => open("palette")}>Cancel</Button>
