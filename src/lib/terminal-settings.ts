@@ -3,6 +3,10 @@ export const TERMINAL_CWD_SETTING_ID = "terminal.cwd";
 export const TERMINAL_REX_PLACEMENT_SETTING_ID = "terminal.rex.placement";
 export const TERMINAL_REX_FOLLOW_SETTING_ID = "terminal.rex.followActiveWindow";
 export const TERMINAL_REX_CLAIM_SETTING_ID = "terminal.rex.claimMode";
+/** The standalone Rex plugin's setting IDs (LPT-042). */
+export const REX_PLACEMENT_SETTING_ID = "rex.placement";
+export const REX_FOLLOW_SETTING_ID = "rex.followActiveWindow";
+export const REX_CLAIM_SETTING_ID = "rex.claimMode";
 
 /** Where attached multiplexer windows open. */
 export type TerminalMuxPlacement = "bottom" | "main";

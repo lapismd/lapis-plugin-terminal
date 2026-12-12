@@ -4,7 +4,7 @@ import {
   MemoryAppDatabase,
   MemoryVaultAdapter,
 } from "@lapis-notes/api";
-import { TERMINAL_VIEW_TYPE, TerminalPlugin } from "../lib";
+import { TERMINAL_VIEW_TYPE, TerminalMuxPlugin, TerminalPlugin } from "../lib";
 import type { FakeMuxControl } from "../lib/mux/fake-mux-client";
 import type { FakeMuxHostsControl } from "../lib/mux/fake-mux-hosts";
 import { REX_HOSTS_SECTION_ID } from "../lib/register-rex-hosts-settings";
@@ -13,13 +13,15 @@ import { rexHostsScenario, type RexHostsScenario } from "./rex-hosts-scenarios";
 import { MUX_STORY_SESSION } from "./mux-story-scenarios";
 import { createStoryTerminalClient } from "./story-terminal-client";
 
-export type TerminalWorkspaceDemoMode = "rex" | "terminal" | "settings";
+export type TerminalWorkspaceDemoMode = "rex" | "terminal" | "settings" | "standalone-rex";
 
 /**
  * Boot a real Lapis App with the Terminal plugin over the story terminal
  * client: `rex` attaches the "Onboarding" Rex session (main area by default),
  * `terminal` opens the Terminal panel, `settings` opens Settings on the Rex
- * hosts section for the given scenario (LPT-036).
+ * hosts section for the given scenario (LPT-036). `standalone-rex` loads
+ * only `TerminalMuxPlugin`, as a host with its own terminal plugin does
+ * (LPT-042), and attaches the same session.
  */
 export async function bootTerminalWorkspaceDemo(
   mode: TerminalWorkspaceDemoMode,
@@ -50,9 +52,15 @@ export async function bootTerminalWorkspaceDemo(
       super(owner, undefined, story.client);
     }
   }
+  class StoryRexPlugin extends TerminalMuxPlugin {
+    constructor(owner: App) {
+      super(owner, undefined, story.client);
+    }
+  }
+  const standalone = mode === "standalone-rex";
   app.plugins.registerCorePlugins([
     {
-      plugin: StoryTerminalPlugin,
+      plugin: standalone ? StoryRexPlugin : StoryTerminalPlugin,
       required: false,
       enabledByDefault: true,
       distribution: "first-party-external",
@@ -66,6 +74,19 @@ export async function bootTerminalWorkspaceDemo(
     optionalCorePlugins: "configured",
   });
   await app.workspace.loadLayout();
+  if (standalone) {
+    const rexPlugin = app.plugins.plugins.get("rex");
+    if (!(rexPlugin instanceof TerminalMuxPlugin)) throw new Error("Rex plugin did not load");
+    app.workspace.leftSplit.collapse();
+    await rexPlugin.mux.attachSession(MUX_STORY_SESSION);
+    app.workspace.setBottomPanelOpen(false);
+    return {
+      app,
+      control: story.control,
+      hostsControl: rex.hostsControl,
+      dispose: () => dispose(app, disposeApplicationCompatibility),
+    };
+  }
   const plugin = app.plugins.plugins.get("terminal");
   if (!(plugin instanceof TerminalPlugin)) throw new Error("Terminal plugin did not load");
   // Focus the review on the terminal: no file sidebar, and the bottom panel
@@ -93,13 +114,15 @@ export async function bootTerminalWorkspaceDemo(
     app,
     control: story.control,
     hostsControl: rex.hostsControl,
-    dispose: async () => {
-      for (const loaded of [...app.plugins.corePlugins].reverse()) {
-        await loaded.disable().catch(() => undefined);
-      }
-      await app.workspace.disposeWorkspaceHost();
-      await app.appDatabase.close();
-      disposeApplicationCompatibility();
-    },
+    dispose: () => dispose(app, disposeApplicationCompatibility),
   };
+}
+
+async function dispose(app: App, disposeApplicationCompatibility: () => void): Promise<void> {
+  for (const loaded of [...app.plugins.corePlugins].reverse()) {
+    await loaded.disable().catch(() => undefined);
+  }
+  await app.workspace.disposeWorkspaceHost();
+  await app.appDatabase.close();
+  disposeApplicationCompatibility();
 }

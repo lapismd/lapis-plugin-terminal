@@ -1,6 +1,5 @@
 import { View, type WorkspaceLeaf } from "@lapis-notes/api";
 import { mount, unmount } from "svelte";
-import type { TerminalPlugin } from "../terminal-plugin";
 import { muxWindowTitle } from "./mux-layout";
 import MuxWindow from "./mux-window.svelte";
 import {
@@ -9,6 +8,7 @@ import {
   type TerminalMuxViewState,
 } from "./mux-view-type";
 import type { MuxWindowLeaf } from "./mux-workspace";
+import type { TerminalMuxPluginHost } from "./mux-plugin-host";
 
 /**
  * One leaf per multiplexer window (LPT-021). State is
@@ -23,7 +23,7 @@ export class MuxWindowView extends View implements MuxWindowLeaf {
 
   constructor(
     leaf: WorkspaceLeaf,
-    private readonly plugin: TerminalPlugin,
+    private readonly plugin: Pick<TerminalMuxPluginHost, "muxFor" | "onHostChange">,
   ) {
     super(leaf);
   }
