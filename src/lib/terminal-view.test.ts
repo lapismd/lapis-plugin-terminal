@@ -137,3 +137,16 @@ it("keeps inactive shells live and restores each tab and the selection", async (
   expect(stop).toHaveBeenCalledExactlyOnceWith("shell-one");
   expect(restored.getState()).toEqual({ terminalNumber: 2, sessionId: "shell-two" });
 });
+it("never restores a start request from view state (LPT-045)", async () => {
+  const plugin = { reserveTerminalNumber: () => 1 } as unknown as TerminalPlugin;
+  const view = new TerminalView({} as WorkspaceLeaf, plugin);
+  await view.setState({ terminalNumber: 1, start: true });
+  const owner = view.tabs.active.owner;
+  expect(owner.startRequested).toBe(false);
+  expect(view.getState()).toEqual({ terminalNumber: 1 });
+  const started = vi.fn();
+  owner.onStart(started);
+  view.requestStart();
+  expect(owner.startRequested).toBe(true);
+  expect(started).toHaveBeenCalledOnce();
+});

@@ -40,7 +40,6 @@ export class TerminalTabs {
       ? number
       : this.items[0]!.number;
     if (typeof state.sessionId === "string") this.active.owner.restore(state.sessionId);
-    if (state.start === true) this.active.owner.requestStart();
   }
   add() {
     const tab = this.make(this.plugin.reserveTerminalNumber());

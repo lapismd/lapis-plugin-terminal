@@ -68,6 +68,10 @@ export class TerminalView extends View {
     await super.setState({ ...state, terminalNumber: this.tabs.selected }, result);
   }
 
+  requestStart(): void {
+    this.tabs.active.owner.requestStart();
+  }
+
   saveTabs = () => {
     if (this.leaf.parent && !this.#transferred)
       this.app.workspace.requestSaveLayout({ source: "api", operation: "update-terminal-tabs" });

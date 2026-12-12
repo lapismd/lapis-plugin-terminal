@@ -164,6 +164,8 @@
                 if (!cancelled) error = startError(caught);
               });
           };
+          // A start request that arrives after this view began waiting (LPT-045).
+          if (sessionOwner) detach.push(sessionOwner.onStart(() => startNow?.()));
         };
         if (!restoredId) {
           await startOrWait();
