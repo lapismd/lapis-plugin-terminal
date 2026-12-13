@@ -87,19 +87,22 @@ export class TerminalView extends View {
   closeTab(tab: ShellTab) {
     if (!this.tabs.items.includes(tab)) return;
     if (this.tabs.items.length === 1) {
+      // Removing a leaf does not unload its View, so retire the shell here
+      // instead of waiting for onunload (LPT-049).
+      void this.tabs.close().catch(this.reportCloseFailure);
       this.closeOwningLeaf();
       return;
     }
-    void this.tabs.remove(tab)?.catch((error) =>
-      this.plugin.app.notifications.notify({
-        source: this.plugin.id,
-        title: "Terminal",
-        severity: "error",
-        message: String(error),
-      }),
-    );
+    void this.tabs.remove(tab)?.catch(this.reportCloseFailure);
     this.saveTabs();
   }
+  private reportCloseFailure = (error: unknown) =>
+    this.plugin.app.notifications.notify({
+      source: this.plugin.id,
+      title: "Terminal",
+      severity: "error",
+      message: String(error),
+    });
 
   protected onOpen(): Promise<void> {
     return Promise.resolve();

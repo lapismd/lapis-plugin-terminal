@@ -137,6 +137,30 @@ it("keeps inactive shells live and restores each tab and the selection", async (
   expect(stop).toHaveBeenCalledExactlyOnceWith("shell-one");
   expect(restored.getState()).toEqual({ terminalNumber: 2, sessionId: "shell-two" });
 });
+it("retires the last tab's shell when its leaf closes without unloading the View (LPT-049)", async () => {
+  const stop = vi.fn(async () => {});
+  const plugin = {
+    sessions: {
+      create: vi.fn(async () => ({ sessionId: "last" })),
+      stop,
+      onExit: vi.fn(() => vi.fn()),
+    },
+  } as unknown as TerminalPlugin;
+  const detach = vi.fn();
+  const leaf = {
+    app: { workspace: { bottomPanel: {}, requestSaveLayout: vi.fn() } },
+    containerEl: {},
+    parent: {},
+    detach,
+  } as unknown as WorkspaceLeaf;
+  const view = new TerminalView(leaf, plugin);
+  await view.tabs.active.owner.acquire({});
+  view.closeTab(view.tabs.active);
+  await vi.waitFor(() => expect(stop).toHaveBeenCalledExactlyOnceWith("last"));
+  expect(detach).toHaveBeenCalledOnce();
+  await view.onunload();
+  expect(stop).toHaveBeenCalledOnce();
+});
 it("never restores a start request from view state (LPT-045)", async () => {
   const plugin = { reserveTerminalNumber: () => 1 } as unknown as TerminalPlugin;
   const view = new TerminalView({} as WorkspaceLeaf, plugin);

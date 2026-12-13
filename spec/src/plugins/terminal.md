@@ -76,7 +76,9 @@ Default seeding opens the bottom panel without activating its command host. A la
 A layout-ready seed belongs to one plugin activation; disable fences old callbacks and drains pending seed work before retry or host cleanup.
 
 View unload retires its PTY unless a same-plugin replacement on the same leaf
-claims ownership. Renderer-only remounts continue to reuse that PTY.
+claims ownership. Renderer-only remounts continue to reuse that PTY. Closing the last
+tab retires its PTY directly, since removing a leaf does not unload its View
+(LPT-049).
 
 Package source and issues are hosted at `lapismd/lapis-plugin-terminal`.
 Repository creation and source merging do not publish the npm package.
