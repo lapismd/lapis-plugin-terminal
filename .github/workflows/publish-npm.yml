@@ -73,6 +73,7 @@ jobs:
           name: terminal-npm-${{ github.sha }}
           path: .release/*.tgz
           if-no-files-found: error
+          include-hidden-files: true
 
   publish:
     name: Publish qualified npm archive
