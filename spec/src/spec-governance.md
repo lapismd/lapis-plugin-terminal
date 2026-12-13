@@ -144,7 +144,7 @@ The 0.10.0 release qualifies explicit launch and negotiated window moves with th
 
 Terminal UI follow-up qualification covers event-driven shortcut chips and short bottom-panel headers in live Storybook before automated checks.
 
-The README documents package integration, Terminal and Rex surfaces, settings, validation and release delivery. The build-storybook task builds the canonical mdBook before copying it into the static catalog. The check:pages task verifies the catalog entry points, specification chapter, verification table and all native Docs sidebar entries. Pull requests verify the deployment artifact before merge.
+The README documents package integration, Terminal and Rex surfaces, settings, validation and release delivery. The build-storybook task builds the canonical mdBook before copying it into the static catalog, including on dependency-bot and release PRs whose specification checks are exempt, because the book is a catalog input rather than a specification gate. The check:pages task verifies the catalog entry points, specification chapter, verification table and all native Docs sidebar entries. Pull requests verify the deployment artifact before merge.
 
 The main branch requires the GitHub Actions Verify source and package check for pull requests, including administrators, with resolved conversations and stale review dismissal. Automatic merging and branch deletion after merge are enabled. The npm-production environment requires the repository owner review and admits only v-prefixed release tags.
 

@@ -81,7 +81,9 @@ tab retires its PTY directly, since removing a leaf does not unload its View
 (LPT-049).
 
 Package source and issues are hosted at `lapismd/lapis-plugin-terminal`.
-Repository creation and source merging do not publish the npm package.
+Repository creation and source merging do not publish the npm package. The package Storybook
+build renders the specification book itself (`spec:book`), so exempt
+dependency-bot and release PRs still build the catalog it serves.
 
 The fourth `TerminalPlugin` constructor argument is `TerminalAppearanceOptions`.
 Server may select a bundled font without changing other hosts' defaults or shell
