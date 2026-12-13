@@ -128,6 +128,11 @@ packaged-runtime qualification. It retires the last tab's shell when closing it
 also closes the leaf (LPT-049), and its release commit consumes the patch
 changesets into CHANGELOG.md.
 
+The 0.10.2 tag never reached npm: the qualify job packs into `.release`, and
+`actions/upload-artifact` skips dot-directories unless `include-hidden-files`
+is set, so no archive reached the publish job. The 0.10.3 patch release ships
+the 0.10.2 changes through the corrected workflow; tags stay immutable.
+
 The shared terminal workspace carries a minor changeset for both plugin entry
 points. Its consumer acceptance uses the packed plugin in Server’s hosted
 terminal catalog and Desktop’s shared-plugin integration catalog. The changeset includes self-contained tabs by default and a declarative opt-in to separate Lapis tabs. Both modes are qualified before release.

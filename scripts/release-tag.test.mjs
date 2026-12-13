@@ -128,10 +128,15 @@ test("registry verification retries independently of immutable publication", () 
   assert.deepEqual(workflow.jobs.release.needs, ["verify-registry"]);
   assert.equal(workflow.jobs.publish.environment, "npm-production");
   assert.equal(workflow.jobs["verify-registry"].environment, undefined);
+  const upload = workflow.jobs.qualify.steps.find((s) =>
+    s.uses?.startsWith("actions/upload-artifact@"),
+  );
+  assert.ok(upload);
+  // upload-artifact skips dot-directories such as .release unless asked.
   assert.ok(
-    workflow.jobs.qualify.steps.some((s) =>
-      s.uses?.startsWith("actions/upload-artifact@"),
-    ),
+    !/(^|\/)\./u.test(upload.with.path) ||
+      upload.with["include-hidden-files"] === true,
+    `${upload.with.path} is hidden from upload-artifact`,
   );
   assert.ok(
     workflow.jobs.publish.steps.some((s) =>
