@@ -1,5 +1,12 @@
 # @lapis-notes/lapis-plugin-terminal
 
+## 0.10.2
+
+### Patch Changes
+
+- 253ae42: Keep close confirmation icons white on the red destructive background for Terminal and Rex tabs and panes.
+- a7332f4: Stop a Terminal tab's shell when closing it also closes its leaf, instead of leaving the shell running until the app exits.
+
 ## 0.10.1
 
 ### Patch Changes
